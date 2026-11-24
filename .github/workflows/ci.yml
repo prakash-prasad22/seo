@@ -1,0 +1,65 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: theseorush, MYSQL_USER: tsr, MYSQL_PASSWORD: tsr_dev_password }
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-retries=30
+      redis: { image: redis:7.4-alpine, ports: ["6380:6379"] }
+      mailpit: { image: axllent/mailpit:v1.25, ports: ["1025:1025", "8025:8025"] }
+    env:
+      DATABASE_URL: mysql://root:root@127.0.0.1:3306/theseorush
+      REDIS_URL: redis://127.0.0.1:6380
+      APP_URL: http://localhost:3000
+      SESSION_SECRET: ci-session-secret-that-is-at-least-32-chars
+      REVALIDATE_SECRET: ci-revalidate
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_ACCESS_KEY_ID: ci
+      S3_SECRET_ACCESS_KEY: ci
+      S3_PUBLIC_BUCKET: tsr-public
+      S3_PRIVATE_BUCKET: tsr-private
+      S3_PUBLIC_BASE_URL: http://127.0.0.1:9000/tsr-public
+      S3_FORCE_PATH_STYLE: "true"
+      S3_AUTO_CREATE_BUCKETS: "true"
+      DISABLE_RATE_LIMIT: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: docker run -d -p 9000:9000 chrislusf/seaweedfs:latest server -dir=/data -s3 -s3.port=9000
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tsr/shared build && pnpm --filter @tsr/db generate
+      - run: cd packages/db && npx prisma migrate deploy && npx tsx prisma/seed.ts
+      - run: pnpm --filter @tsr/api typecheck && pnpm --filter @tsr/web typecheck
+      - run: pnpm --filter @tsr/api test
+      - run: pnpm --filter @tsr/api build && pnpm --filter @tsr/web build
+      - name: E2E (API + browser)
+        run: |
+          (cd apps/api && node dist/main.js &) ; (cd apps/api && node dist/worker.js &) ; (cd apps/web && npx next start -p 3000 &)
+          npx wait-on -t 60000 http://localhost:4100/api/health http://localhost:3000/robots.txt
+          API_URL=http://localhost:4100 node --test tests/api/e2e.test.mjs
+          cd apps/web && npx playwright install --with-deps chromium && BASE_URL=http://localhost:3000 npx playwright test
+
+  docker:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: ${{ github.actor }}, password: ${{ secrets.GITHUB_TOKEN }} }
+      - run: |
+          docker build -f infrastructure/docker/api.Dockerfile -t ghcr.io/${{ github.repository_owner }}/api:${{ github.sha }} .
+          docker build -f infrastructure/docker/web.Dockerfile -t ghcr.io/${{ github.repository_owner }}/web:${{ github.sha }} .
+          docker push ghcr.io/${{ github.repository_owner }}/api:${{ github.sha }}
+          docker push ghcr.io/${{ github.repository_owner }}/web:${{ github.sha }}
+  # Deployment is intentionally manual (see DEPLOYMENT_GUIDE.md): no automatic production deploy.

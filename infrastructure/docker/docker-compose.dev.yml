@@ -1,0 +1,36 @@
+name: tsr-dev
+# Local development dependencies. The app itself runs on the host (pnpm dev).
+services:
+  mysql:
+    image: mysql:8.4
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci", "--default-time-zone=+00:00"]
+    environment:
+      MYSQL_ROOT_PASSWORD: tsr_root_dev
+      MYSQL_DATABASE: theseorush
+      MYSQL_USER: tsr
+      MYSQL_PASSWORD: tsr_dev_password
+    ports: ["3306:3306"]
+    volumes: [mysql-data:/var/lib/mysql, ./mysql-init:/docker-entrypoint-initdb.d:ro]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ptsr_root_dev"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6380:6379"]
+    volumes: [redis-data:/data]
+  # S3-compatible object storage for development (SeaweedFS S3 gateway).
+  # Buckets are created by the API on startup (S3_AUTO_CREATE_BUCKETS=true).
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-dir=/data", "-s3", "-s3.port=9000", "-master.volumeSizeLimitMB=256"]
+    ports: ["9000:9000"]
+    volumes: [s3-data:/data]
+  mailpit:
+    image: axllent/mailpit:v1.25
+    ports: ["8025:8025", "1025:1025"]
+volumes:
+  mysql-data: {}
+  redis-data: {}
+  s3-data: {}

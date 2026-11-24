@@ -1,0 +1,26 @@
+{
+  "name": "the-seo-rush",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@12.8.1",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "db:generate": "pnpm --filter @tsr/db generate",
+    "db:migrate": "pnpm --filter @tsr/db migrate:dev",
+    "db:deploy": "pnpm --filter @tsr/db migrate:deploy",
+    "db:seed": "pnpm --filter @tsr/db seed",
+    "db:studio": "pnpm --filter @tsr/db studio",
+    "infra:up": "docker compose -f infrastructure/docker/docker-compose.dev.yml up -d",
+    "infra:down": "docker compose -f infrastructure/docker/docker-compose.dev.yml down"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3",
+    "prettier": "^3.5.3"
+  }
+}

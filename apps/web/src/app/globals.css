@@ -1,0 +1,165 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   THE SEO RUSH design tokens — Midnight Navy + Electric Cyan
+   Semantic tokens switch between light (public default) and dark (admin default)
+--------------------------------------------------------------------------- */
+:root {
+  --background: #ffffff;
+  --foreground: #0b1b2f;
+  --card: #ffffff;
+  --card-foreground: #0b1b2f;
+  --muted: #f1f5f9;
+  --muted-foreground: #526176;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --primary: #00c2ff;
+  --primary-strong: #0096c7;
+  --primary-foreground: #071426;
+  --accent: #6366f1;
+  --accent-foreground: #ffffff;
+  --success: #16a34a;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --ring: #00c2ff;
+  --navy-950: #071426;
+  --navy-900: #0d2038;
+  --navy-800: #102945;
+  --navy-700: #263b55;
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: #071426;
+  --foreground: #f8fafc;
+  --card: #102945;
+  --card-foreground: #f8fafc;
+  --muted: #0d2038;
+  --muted-foreground: #9ca3af;
+  --border: #263b55;
+  --input: #34507a;
+  --primary-strong: #33ceff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-ring: var(--ring);
+  --color-navy-950: var(--navy-950);
+  --color-navy-900: var(--navy-900);
+  --color-navy-800: var(--navy-800);
+  --color-navy-700: var(--navy-700);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --radius-xl: var(--radius);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 30%, transparent);
+  }
+}
+
+/* --- Motion ----------------------------------------------------------------- */
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+.animated-gradient {
+  background: linear-gradient(120deg, #071426 0%, #0d2038 35%, #102945 55%, #13254a 75%, #071426 100%);
+  background-size: 240% 240%;
+  animation: gradient-shift 18s ease infinite;
+}
+.glow-orb {
+  filter: blur(70px);
+  opacity: 0.45;
+  animation: float-slow 9s ease-in-out infinite;
+}
+.reveal { opacity: 0; transform: translateY(16px); }
+.reveal.is-visible { animation: fade-up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.grid-pattern {
+  background-image: linear-gradient(rgba(0, 194, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 194, 255, 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+.text-gradient {
+  background: linear-gradient(90deg, #00c2ff, #6366f1);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+}
+
+/* --- Prose for CMS / blog content --------------------------------------------- */
+.prose-tsr { line-height: 1.75; font-size: 1.0625rem; color: var(--foreground); }
+.prose-tsr > * + * { margin-top: 1.1em; }
+.prose-tsr h2 { font-size: 1.6rem; font-weight: 700; margin-top: 2em; }
+.prose-tsr h3 { font-size: 1.25rem; font-weight: 650; margin-top: 1.6em; }
+.prose-tsr a { color: var(--primary-strong); text-decoration: underline; text-underline-offset: 3px; }
+.prose-tsr ul { list-style: disc; padding-left: 1.4em; }
+.prose-tsr ol { list-style: decimal; padding-left: 1.4em; }
+.prose-tsr li + li { margin-top: 0.4em; }
+.prose-tsr code { background: var(--muted); padding: 0.15em 0.4em; border-radius: 6px; font-size: 0.9em; }
+.prose-tsr pre { background: var(--navy-950); color: #f8fafc; padding: 1rem; border-radius: 12px; overflow-x: auto; }
+.prose-tsr blockquote { border-left: 3px solid var(--primary); padding-left: 1em; color: var(--muted-foreground); }
+.prose-tsr img { border-radius: 12px; }
+.prose-tsr table { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
+.prose-tsr th, .prose-tsr td { border: 1px solid var(--border); padding: 0.5em 0.75em; text-align: left; }

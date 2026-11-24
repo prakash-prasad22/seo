@@ -1,0 +1,2329 @@
+// =====================================================================
+// THE SEO RUSH — Prisma schema (MySQL 8.4, InnoDB, utf8mb4)
+// Conventions:
+//  * Internal PK: INT UNSIGNED auto-increment (`id`)
+//  * External identifier: `publicId` CHAR(36) UUID for records exposed to
+//    clients/freelancers or in URLs (prevents enumeration)
+//  * Money: DECIMAL(19,4) + ISO-4217 currency code CHAR(3)
+//  * Timestamps: DATETIME(3), always UTC (server runs with TZ=UTC)
+//  * Soft delete: `deletedAt` only where business recovery is required
+//  * Financial tables (financial_transactions, payment_webhook_events,
+//    *_status_history, audit_logs) are append-only by service contract
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum UserType {
+  STAFF
+  CLIENT
+  FREELANCER
+}
+
+enum ContentStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  UNPUBLISHED
+  ARCHIVED
+}
+
+enum FileVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum FileCategory {
+  PROJECT_FILE
+  REPORT
+  SUBMISSION
+  AVATAR
+  RESUME
+  PORTFOLIO
+  MEDIA
+  INVOICE
+  TICKET_ATTACHMENT
+  OTHER
+}
+
+enum FileStatus {
+  AVAILABLE
+  DELETED
+}
+
+enum IntegrationStatus {
+  HEALTHY
+  DEGRADED
+  DOWN
+  UNCONFIGURED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL_SENT
+  NEGOTIATION
+  WON
+  LOST
+  SPAM
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum LeadActivityType {
+  CREATED
+  STATUS_CHANGED
+  NOTE
+  CALL
+  EMAIL
+  MEETING
+  ASSIGNED
+  CONVERTED
+}
+
+enum ClientStatus {
+  PROSPECT
+  ACTIVE
+  ON_HOLD
+  INACTIVE
+  CHURNED
+}
+
+enum BillingPeriod {
+  ONE_TIME
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  CUSTOM
+}
+
+enum ClientServiceStatus {
+  PENDING_CONFIRMATION
+  ACTIVE
+  PAUSED
+  CANCELLED
+  COMPLETED
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  CLIENT_REVIEW
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectMemberRole {
+  MANAGER
+  MEMBER
+  FREELANCER
+  VIEWER
+}
+
+enum MilestoneStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  REVISION_REQUESTED
+  DONE
+  CANCELLED
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  APPROVED
+  REVISION_REQUESTED
+}
+
+enum ReportType {
+  SEO
+  KEYWORD
+  WEBSITE_AUDIT
+  ADS
+  SOCIAL_MEDIA
+  ANALYTICS
+  OTHER
+}
+
+enum PublishState {
+  DRAFT
+  PUBLISHED
+}
+
+enum FreelancerApproval {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum Availability {
+  FULL_TIME
+  PART_TIME
+  HOURLY
+  NOT_AVAILABLE
+}
+
+enum RateUnit {
+  HOURLY
+  DAILY
+  PROJECT
+  MONTHLY
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  EXPERT
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  FILLED
+  CANCELLED
+}
+
+enum BudgetType {
+  FIXED
+  HOURLY
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  SHORTLISTED
+  REJECTED
+  SELECTED
+  WITHDRAWN
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  IN_PROGRESS
+  SUBMITTED
+  REVISION_REQUESTED
+  COMPLETED
+  CANCELLED
+}
+
+enum ContractStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+  TERMINATED
+  COMPLETED
+}
+
+enum TaxType {
+  GST
+  IGST
+  VAT
+  OTHER
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  STRIPE
+  MANUAL
+}
+
+enum PaymentOrderStatus {
+  CREATED
+  ATTEMPTED
+  PAID
+  FAILED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum VerificationSource {
+  SIGNATURE
+  WEBHOOK
+  MANUAL
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum RefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum TransactionType {
+  INVOICE_PAYMENT
+  REFUND
+  PAYOUT
+  ADJUSTMENT
+  REVERSAL
+}
+
+enum TransactionDirection {
+  CREDIT
+  DEBIT
+}
+
+enum PayoutStatus {
+  PENDING
+  APPROVED
+  PAID
+  FAILED
+  CANCELLED
+}
+
+enum PayoutMethod {
+  BANK_TRANSFER
+  UPI
+  PAYPAL
+  WISE
+  OTHER
+}
+
+enum TicketCategory {
+  GENERAL
+  TECHNICAL
+  BILLING
+  PROJECT
+  ACCOUNT
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_ON_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+enum NotificationChannel {
+  EMAIL
+  IN_APP
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+// ---------------------------------------------------------------------
+// Organization & settings
+// ---------------------------------------------------------------------
+
+model Organization {
+  id              Int      @id @default(autoincrement()) @db.UnsignedInt
+  publicId        String   @unique @default(uuid()) @db.Char(36)
+  name            String   @db.VarChar(160)
+  legalName       String?  @db.VarChar(200)
+  slug            String   @unique @db.VarChar(80)
+  email           String?  @db.VarChar(191)
+  phone           String?  @db.VarChar(32)
+  website         String?  @db.VarChar(255)
+  addressLine1    String?  @db.VarChar(255)
+  addressLine2    String?  @db.VarChar(255)
+  city            String?  @db.VarChar(100)
+  state           String?  @db.VarChar(100)
+  stateCode       String?  @db.VarChar(4)
+  countryCode     String?  @db.Char(2)
+  postalCode      String?  @db.VarChar(16)
+  gstin           String?  @db.VarChar(15)
+  pan             String?  @db.VarChar(10)
+  defaultCurrency String   @default("INR") @db.Char(3)
+  timezone        String   @default("Asia/Kolkata") @db.VarChar(64)
+  logoUrl         String?  @db.VarChar(500)
+  createdAt       DateTime @default(now()) @db.DateTime(3)
+  updatedAt       DateTime @updatedAt @db.DateTime(3)
+
+  settings      OrganizationSetting[]
+  integrations  ApiIntegrationSetting[]
+  users         User[]
+
+  @@map("organizations")
+}
+
+model OrganizationSetting {
+  id             Int          @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int          @db.UnsignedInt
+  key            String       @db.VarChar(100)
+  value          Json
+  isPublic       Boolean      @default(false)
+  updatedAt      DateTime     @updatedAt @db.DateTime(3)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, key])
+  @@map("organization_settings")
+}
+
+model SystemSetting {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  key         String   @unique @db.VarChar(100)
+  value       Json
+  description String?  @db.VarChar(255)
+  updatedById Int?     @db.UnsignedInt
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
+
+  @@map("system_settings")
+}
+
+model ApiIntegrationSetting {
+  id               Int               @id @default(autoincrement()) @db.UnsignedInt
+  organizationId   Int               @db.UnsignedInt
+  provider         String            @db.VarChar(50)
+  isEnabled        Boolean           @default(false)
+  config           Json?
+  encryptedSecrets String?           @db.Text
+  lastStatus       IntegrationStatus @default(UNCONFIGURED)
+  lastCheckedAt    DateTime?         @db.DateTime(3)
+  createdAt        DateTime          @default(now()) @db.DateTime(3)
+  updatedAt        DateTime          @updatedAt @db.DateTime(3)
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, provider])
+  @@map("api_integration_settings")
+}
+
+model IntegrationHealthCheck {
+  id        Int               @id @default(autoincrement()) @db.UnsignedInt
+  provider  String            @db.VarChar(50)
+  status    IntegrationStatus
+  latencyMs Int?              @db.UnsignedInt
+  message   String?           @db.VarChar(500)
+  checkedAt DateTime          @default(now()) @db.DateTime(3)
+
+  @@index([provider, checkedAt])
+  @@map("integration_health_checks")
+}
+
+// ---------------------------------------------------------------------
+// Authentication & users
+// ---------------------------------------------------------------------
+
+model User {
+  id               Int          @id @default(autoincrement()) @db.UnsignedInt
+  publicId         String       @unique @default(uuid()) @db.Char(36)
+  organizationId   Int          @db.UnsignedInt
+  email            String       @unique @db.VarChar(191)
+  passwordHash     String       @db.VarChar(255)
+  fullName         String       @db.VarChar(160)
+  phone            String?      @db.VarChar(32)
+  avatarUrl        String?      @db.VarChar(500)
+  userType         UserType
+  status           UserStatus   @default(PENDING_VERIFICATION)
+  emailVerifiedAt  DateTime?    @db.DateTime(3)
+  lastLoginAt      DateTime?    @db.DateTime(3)
+  failedLoginCount Int          @default(0) @db.UnsignedSmallInt
+  lockedUntil      DateTime?    @db.DateTime(3)
+  createdAt        DateTime     @default(now()) @db.DateTime(3)
+  updatedAt        DateTime     @updatedAt @db.DateTime(3)
+  deletedAt        DateTime?    @db.DateTime(3)
+  organization     Organization @relation(fields: [organizationId], references: [id])
+
+  profile                 UserProfile?
+  roles                   UserRole[]               @relation("UserRoles")
+  sessions                Session[]
+  emailTokens             EmailVerificationToken[]
+  resetTokens             PasswordResetToken[]
+  clientContacts          ClientContact[]
+  freelancerProfile       FreelancerProfile?
+  assignedLeads           Lead[]                   @relation("LeadAssignee")
+  leadNotes               LeadNote[]
+  managedClients          Client[]                 @relation("AccountManager")
+  managedProjects         Project[]                @relation("ProjectManager")
+  projectMemberships      ProjectMember[]
+  taskAssignments         TaskAssignment[]         @relation("TaskAssignee")
+  projectComments         ProjectComment[]
+  blogPosts               BlogPost[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference[]
+  tickets                 SupportTicket[]          @relation("TicketRequester")
+  assignedTickets         SupportTicket[]          @relation("TicketAssignee")
+  ticketMessages          TicketMessage[]
+  uploadedFiles           StoredFile[]
+
+  @@index([organizationId, userType, status])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model UserProfile {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  userId    Int      @unique @db.UnsignedInt
+  jobTitle  String?  @db.VarChar(120)
+  bio       String?  @db.Text
+  country   String?  @db.VarChar(100)
+  city      String?  @db.VarChar(100)
+  timezone  String?  @db.VarChar(64)
+  locale    String?  @db.VarChar(10)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Role {
+  id          Int              @id @default(autoincrement()) @db.UnsignedInt
+  key         String           @unique @db.VarChar(50)
+  name        String           @db.VarChar(100)
+  description String?          @db.VarChar(255)
+  isSystem    Boolean          @default(true)
+  createdAt   DateTime         @default(now()) @db.DateTime(3)
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement()) @db.UnsignedInt
+  key         String           @unique @db.VarChar(100)
+  module      String           @db.VarChar(50)
+  description String?          @db.VarChar(255)
+  roles       RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int        @db.UnsignedInt
+  permissionId Int        @db.UnsignedInt
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId       Int      @db.UnsignedInt
+  roleId       Int      @db.UnsignedInt
+  assignedById Int?     @db.UnsignedInt
+  assignedAt   DateTime @default(now()) @db.DateTime(3)
+  user         User     @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role         Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model Session {
+  id            Int       @id @default(autoincrement()) @db.UnsignedInt
+  publicId      String    @unique @default(uuid()) @db.Char(36)
+  tokenHash     String    @unique @db.Char(64)
+  userId        Int       @db.UnsignedInt
+  ipAddress     String?   @db.VarChar(45)
+  userAgent     String?   @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @db.DateTime(3)
+  lastSeenAt    DateTime  @default(now()) @db.DateTime(3)
+  expiresAt     DateTime  @db.DateTime(3)
+  revokedAt     DateTime? @db.DateTime(3)
+  revokedReason String?   @db.VarChar(100)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model EmailVerificationToken {
+  id        Int       @id @default(autoincrement()) @db.UnsignedInt
+  userId    Int       @db.UnsignedInt
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime  @db.DateTime(3)
+  usedAt    DateTime? @db.DateTime(3)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement()) @db.UnsignedInt
+  userId    Int       @db.UnsignedInt
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime  @db.DateTime(3)
+  usedAt    DateTime? @db.DateTime(3)
+  ipAddress String?   @db.VarChar(45)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model LoginAttempt {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  email     String   @db.VarChar(191)
+  ipAddress String?  @db.VarChar(45)
+  success   Boolean
+  reason    String?  @db.VarChar(60)
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  @@index([email, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("login_attempts")
+}
+
+// ---------------------------------------------------------------------
+// Files (shared storage index for public media and private files)
+// ---------------------------------------------------------------------
+
+model StoredFile {
+  id             Int            @id @default(autoincrement()) @db.UnsignedInt
+  publicId       String         @unique @default(uuid()) @db.Char(36)
+  organizationId Int            @db.UnsignedInt
+  bucket         String         @db.VarChar(100)
+  storageKey     String         @unique @db.VarChar(500)
+  originalName   String         @db.VarChar(255)
+  mimeType       String         @db.VarChar(120)
+  sizeBytes      Int            @db.UnsignedInt
+  checksumSha256 String         @db.Char(64)
+  visibility     FileVisibility
+  category       FileCategory
+  status         FileStatus     @default(AVAILABLE)
+  uploadedById   Int?           @db.UnsignedInt
+  projectId      Int?           @db.UnsignedInt
+  clientId       Int?           @db.UnsignedInt
+  createdAt      DateTime       @default(now()) @db.DateTime(3)
+  deletedAt      DateTime?      @db.DateTime(3)
+  uploadedBy     User?          @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  project        Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  client         Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  mediaAsset        MediaAsset?
+  reportFiles       ReportFile[]
+  submissionFiles   SubmissionFile[]
+
+  @@index([projectId, createdAt])
+  @@index([clientId])
+  @@index([uploadedById])
+  @@map("files")
+}
+
+// ---------------------------------------------------------------------
+// Website CMS
+// ---------------------------------------------------------------------
+
+model Page {
+  id              Int           @id @default(autoincrement()) @db.UnsignedInt
+  organizationId  Int           @db.UnsignedInt
+  slug            String        @db.VarChar(191)
+  title           String        @db.VarChar(200)
+  pageType        String        @default("STANDARD") @db.VarChar(30)
+  status          ContentStatus @default(DRAFT)
+  excerpt         String?       @db.VarChar(500)
+  content         String?       @db.LongText
+  seoTitle        String?       @db.VarChar(70)
+  metaDescription String?       @db.VarChar(170)
+  canonicalUrl    String?       @db.VarChar(500)
+  robotsIndex     Boolean       @default(true)
+  robotsFollow    Boolean       @default(true)
+  ogImageUrl      String?       @db.VarChar(500)
+  isPlaceholder   Boolean       @default(false)
+  publishedAt     DateTime?     @db.DateTime(3)
+  createdById     Int?          @db.UnsignedInt
+  updatedById     Int?          @db.UnsignedInt
+  createdAt       DateTime      @default(now()) @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @db.DateTime(3)
+  deletedAt       DateTime?     @db.DateTime(3)
+  sections        PageSection[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status])
+  @@map("pages")
+}
+
+model PageSection {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  pageId     Int      @db.UnsignedInt
+  sectionKey String   @db.VarChar(60)
+  type       String   @db.VarChar(40)
+  title      String?  @db.VarChar(200)
+  content    Json
+  sortOrder  Int      @default(0)
+  isVisible  Boolean  @default(true)
+  updatedAt  DateTime @updatedAt @db.DateTime(3)
+  page       Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@unique([pageId, sectionKey])
+  @@map("page_sections")
+}
+
+model ContentRevision {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  entityType    String   @db.VarChar(50)
+  entityId      Int      @db.UnsignedInt
+  version       Int      @db.UnsignedInt
+  snapshot      Json
+  changeSummary String?  @db.VarChar(255)
+  createdById   Int?     @db.UnsignedInt
+  createdAt     DateTime @default(now()) @db.DateTime(3)
+
+  @@unique([entityType, entityId, version])
+  @@map("content_revisions")
+}
+
+model Menu {
+  id             Int        @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int        @db.UnsignedInt
+  key            String     @db.VarChar(50)
+  name           String     @db.VarChar(100)
+  items          MenuItem[]
+
+  @@unique([organizationId, key])
+  @@map("menus")
+}
+
+model MenuItem {
+  id         Int        @id @default(autoincrement()) @db.UnsignedInt
+  menuId     Int        @db.UnsignedInt
+  parentId   Int?       @db.UnsignedInt
+  label      String     @db.VarChar(100)
+  url        String     @db.VarChar(500)
+  isExternal Boolean    @default(false)
+  sortOrder  Int        @default(0)
+  menu       Menu       @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parent     MenuItem?  @relation("MenuTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children   MenuItem[] @relation("MenuTree")
+
+  @@index([menuId, sortOrder])
+  @@map("menu_items")
+}
+
+model Faq {
+  id             Int      @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int      @db.UnsignedInt
+  question       String   @db.VarChar(300)
+  answer         String   @db.Text
+  category       String   @default("general") @db.VarChar(50)
+  sortOrder      Int      @default(0)
+  isPublished    Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @db.DateTime(3)
+
+  @@index([organizationId, category, sortOrder])
+  @@map("faqs")
+}
+
+model MediaFolder {
+  id             Int           @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int           @db.UnsignedInt
+  parentId       Int?          @db.UnsignedInt
+  name           String        @db.VarChar(120)
+  parent         MediaFolder?  @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children       MediaFolder[] @relation("FolderTree")
+  assets         MediaAsset[]
+
+  @@unique([organizationId, parentId, name])
+  @@map("media_folders")
+}
+
+model MediaAsset {
+  id             Int          @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int          @db.UnsignedInt
+  fileId         Int          @unique @db.UnsignedInt
+  folderId       Int?         @db.UnsignedInt
+  url            String       @db.VarChar(500)
+  altText        String?      @db.VarChar(255)
+  title          String?      @db.VarChar(200)
+  width          Int?         @db.UnsignedInt
+  height         Int?         @db.UnsignedInt
+  createdAt      DateTime     @default(now()) @db.DateTime(3)
+  file           StoredFile   @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  folder         MediaFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@map("media_assets")
+}
+
+model UrlRedirect {
+  id             Int       @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int       @db.UnsignedInt
+  sourcePath     String    @db.VarChar(500)
+  targetUrl      String    @db.VarChar(500)
+  statusCode     Int       @default(301) @db.UnsignedSmallInt
+  isActive       Boolean   @default(true)
+  hitCount       Int       @default(0) @db.UnsignedInt
+  lastHitAt      DateTime? @db.DateTime(3)
+  note           String?   @db.VarChar(255)
+  createdById    Int?      @db.UnsignedInt
+  createdAt      DateTime  @default(now()) @db.DateTime(3)
+  updatedAt      DateTime  @updatedAt @db.DateTime(3)
+
+  @@unique([organizationId, sourcePath])
+  @@map("url_redirects")
+}
+
+model Industry {
+  id             Int             @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int             @db.UnsignedInt
+  name           String          @db.VarChar(120)
+  slug           String          @db.VarChar(140)
+  description    String?         @db.Text
+  icon           String?         @db.VarChar(60)
+  sortOrder      Int             @default(0)
+  isPublished    Boolean         @default(true)
+  createdAt      DateTime        @default(now()) @db.DateTime(3)
+  updatedAt      DateTime        @updatedAt @db.DateTime(3)
+  clients        Client[]
+  portfolioItems PortfolioItem[]
+  caseStudies    CaseStudy[]
+
+  @@unique([organizationId, slug])
+  @@map("industries")
+}
+
+// ---------------------------------------------------------------------
+// Location SEO
+// ---------------------------------------------------------------------
+
+model Country {
+  id            Int            @id @default(autoincrement()) @db.UnsignedInt
+  code          String         @unique @db.Char(2)
+  name          String         @db.VarChar(100)
+  currencyCode  String?        @db.Char(3)
+  states        State[]
+  cities        City[]
+  locationPages LocationPage[]
+
+  @@map("countries")
+}
+
+model State {
+  id            Int            @id @default(autoincrement()) @db.UnsignedInt
+  countryId     Int            @db.UnsignedInt
+  name          String         @db.VarChar(100)
+  code          String?        @db.VarChar(10)
+  country       Country        @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  cities        City[]
+  locationPages LocationPage[]
+
+  @@unique([countryId, name])
+  @@map("states")
+}
+
+model City {
+  id            Int            @id @default(autoincrement()) @db.UnsignedInt
+  countryId     Int            @db.UnsignedInt
+  stateId       Int?           @db.UnsignedInt
+  name          String         @db.VarChar(100)
+  slug          String         @db.VarChar(120)
+  country       Country        @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  state         State?         @relation(fields: [stateId], references: [id], onDelete: SetNull)
+  locationPages LocationPage[]
+
+  @@unique([countryId, slug])
+  @@map("cities")
+}
+
+model LocationPage {
+  id                Int           @id @default(autoincrement()) @db.UnsignedInt
+  publicId          String        @unique @default(uuid()) @db.Char(36)
+  organizationId    Int           @db.UnsignedInt
+  countryId         Int           @db.UnsignedInt
+  stateId           Int?          @db.UnsignedInt
+  cityId            Int?          @db.UnsignedInt
+  slug              String        @db.VarChar(191)
+  primaryKeyword    String        @db.VarChar(160)
+  secondaryKeywords Json?
+  seoTitle          String        @db.VarChar(70)
+  metaDescription   String        @db.VarChar(170)
+  h1                String        @db.VarChar(200)
+  heroDescription   String?       @db.Text
+  introduction      String?       @db.LongText
+  localChallenges   String?       @db.LongText
+  industryInfo      String?       @db.LongText
+  ctaTitle          String?       @db.VarChar(200)
+  ctaText           String?       @db.Text
+  ctaButtonLabel    String?       @db.VarChar(60)
+  ctaButtonUrl      String?       @db.VarChar(500)
+  heroImageUrl      String?       @db.VarChar(500)
+  galleryImages     Json?
+  canonicalUrl      String?       @db.VarChar(500)
+  robotsIndex       Boolean       @default(false)
+  robotsFollow      Boolean       @default(true)
+  schemaSettings    Json?
+  status            ContentStatus @default(DRAFT)
+  qualityScore      Int?          @db.UnsignedTinyInt
+  qualityReport     Json?
+  version           Int           @default(1) @db.UnsignedInt
+  publishedAt       DateTime?     @db.DateTime(3)
+  reviewedById      Int?          @db.UnsignedInt
+  reviewedAt        DateTime?     @db.DateTime(3)
+  createdById       Int?          @db.UnsignedInt
+  updatedById       Int?          @db.UnsignedInt
+  createdAt         DateTime      @default(now()) @db.DateTime(3)
+  updatedAt         DateTime      @updatedAt @db.DateTime(3)
+  deletedAt         DateTime?     @db.DateTime(3)
+  country           Country       @relation(fields: [countryId], references: [id])
+  state             State?        @relation(fields: [stateId], references: [id], onDelete: SetNull)
+  city              City?         @relation(fields: [cityId], references: [id], onDelete: SetNull)
+
+  services     LocationPageService[]
+  faqs         LocationPageFaq[]
+  caseStudies  LocationPageCaseStudy[]
+  testimonials LocationPageTestimonial[]
+  links        LocationPageLink[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, updatedAt])
+  @@index([countryId, cityId])
+  @@map("location_pages")
+}
+
+model LocationPageService {
+  locationPageId    Int          @db.UnsignedInt
+  serviceId         Int          @db.UnsignedInt
+  customDescription String?      @db.Text
+  sortOrder         Int          @default(0)
+  locationPage      LocationPage @relation(fields: [locationPageId], references: [id], onDelete: Cascade)
+  service           Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([locationPageId, serviceId])
+  @@map("location_page_services")
+}
+
+model LocationPageFaq {
+  id             Int          @id @default(autoincrement()) @db.UnsignedInt
+  locationPageId Int          @db.UnsignedInt
+  question       String       @db.VarChar(300)
+  answer         String       @db.Text
+  sortOrder      Int          @default(0)
+  locationPage   LocationPage @relation(fields: [locationPageId], references: [id], onDelete: Cascade)
+
+  @@index([locationPageId, sortOrder])
+  @@map("location_page_faqs")
+}
+
+model LocationPageCaseStudy {
+  locationPageId Int          @db.UnsignedInt
+  caseStudyId    Int          @db.UnsignedInt
+  locationPage   LocationPage @relation(fields: [locationPageId], references: [id], onDelete: Cascade)
+  caseStudy      CaseStudy    @relation(fields: [caseStudyId], references: [id], onDelete: Cascade)
+
+  @@id([locationPageId, caseStudyId])
+  @@map("location_page_case_studies")
+}
+
+model LocationPageTestimonial {
+  locationPageId Int          @db.UnsignedInt
+  testimonialId  Int          @db.UnsignedInt
+  locationPage   LocationPage @relation(fields: [locationPageId], references: [id], onDelete: Cascade)
+  testimonial    Testimonial  @relation(fields: [testimonialId], references: [id], onDelete: Cascade)
+
+  @@id([locationPageId, testimonialId])
+  @@map("location_page_testimonials")
+}
+
+model LocationPageLink {
+  id             Int          @id @default(autoincrement()) @db.UnsignedInt
+  locationPageId Int          @db.UnsignedInt
+  label          String       @db.VarChar(160)
+  url            String       @db.VarChar(500)
+  sortOrder      Int          @default(0)
+  locationPage   LocationPage @relation(fields: [locationPageId], references: [id], onDelete: Cascade)
+
+  @@index([locationPageId])
+  @@map("location_page_links")
+}
+
+// ---------------------------------------------------------------------
+// Services & pricing
+// ---------------------------------------------------------------------
+
+model ServiceCategory {
+  id             Int       @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int       @db.UnsignedInt
+  name           String    @db.VarChar(120)
+  slug           String    @db.VarChar(140)
+  description    String?   @db.Text
+  sortOrder      Int       @default(0)
+  services       Service[]
+
+  @@unique([organizationId, slug])
+  @@map("service_categories")
+}
+
+model Service {
+  id               Int           @id @default(autoincrement()) @db.UnsignedInt
+  publicId         String        @unique @default(uuid()) @db.Char(36)
+  organizationId   Int           @db.UnsignedInt
+  categoryId       Int?          @db.UnsignedInt
+  name             String        @db.VarChar(120)
+  slug             String        @db.VarChar(140)
+  shortDescription String?       @db.VarChar(500)
+  description      String?       @db.LongText
+  icon             String?       @db.VarChar(60)
+  heroImageUrl     String?       @db.VarChar(500)
+  seoTitle         String?       @db.VarChar(70)
+  metaDescription  String?       @db.VarChar(170)
+  canonicalUrl     String?       @db.VarChar(500)
+  robotsIndex      Boolean       @default(true)
+  status           ContentStatus @default(DRAFT)
+  sortOrder        Int           @default(0)
+  startingPrice    Decimal?      @db.Decimal(19, 4)
+  priceCurrency    String?       @db.Char(3)
+  publishedAt      DateTime?     @db.DateTime(3)
+  createdAt        DateTime      @default(now()) @db.DateTime(3)
+  updatedAt        DateTime      @updatedAt @db.DateTime(3)
+  deletedAt        DateTime?     @db.DateTime(3)
+  category         ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  features       ServiceFeature[]
+  faqs           ServiceFaq[]
+  pricingPlans   PricingPlan[]
+  locationPages  LocationPageService[]
+  clientServices ClientService[]
+  portfolioItems PortfolioItem[]
+  caseStudies    CaseStudy[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, sortOrder])
+  @@map("services")
+}
+
+model ServiceFeature {
+  id          Int     @id @default(autoincrement()) @db.UnsignedInt
+  serviceId   Int     @db.UnsignedInt
+  title       String  @db.VarChar(160)
+  description String? @db.Text
+  icon        String? @db.VarChar(60)
+  sortOrder   Int     @default(0)
+  service     Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, sortOrder])
+  @@map("service_features")
+}
+
+model ServiceFaq {
+  id        Int     @id @default(autoincrement()) @db.UnsignedInt
+  serviceId Int     @db.UnsignedInt
+  question  String  @db.VarChar(300)
+  answer    String  @db.Text
+  sortOrder Int     @default(0)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([serviceId, sortOrder])
+  @@map("service_faqs")
+}
+
+model PricingPlan {
+  id             Int                  @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int                  @db.UnsignedInt
+  serviceId      Int?                 @db.UnsignedInt
+  name           String               @db.VarChar(120)
+  slug           String               @db.VarChar(140)
+  description    String?              @db.Text
+  price          Decimal              @db.Decimal(19, 4)
+  currencyCode   String               @db.Char(3)
+  billingPeriod  BillingPeriod        @default(MONTHLY)
+  isFeatured     Boolean              @default(false)
+  isPublished    Boolean              @default(false)
+  sortOrder      Int                  @default(0)
+  createdAt      DateTime             @default(now()) @db.DateTime(3)
+  updatedAt      DateTime             @updatedAt @db.DateTime(3)
+  service        Service?             @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  currency       Currency             @relation(fields: [currencyCode], references: [code])
+  features       PricingPlanFeature[]
+  clientServices ClientService[]
+
+  @@unique([organizationId, slug])
+  @@map("pricing_plans")
+}
+
+model PricingPlanFeature {
+  id         Int         @id @default(autoincrement()) @db.UnsignedInt
+  planId     Int         @db.UnsignedInt
+  label      String      @db.VarChar(200)
+  isIncluded Boolean     @default(true)
+  sortOrder  Int         @default(0)
+  plan       PricingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId, sortOrder])
+  @@map("pricing_plan_features")
+}
+
+// ---------------------------------------------------------------------
+// Blog
+// ---------------------------------------------------------------------
+
+model BlogCategory {
+  id             Int        @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int        @db.UnsignedInt
+  name           String     @db.VarChar(120)
+  slug           String     @db.VarChar(140)
+  description    String?    @db.Text
+  posts          BlogPost[]
+
+  @@unique([organizationId, slug])
+  @@map("blog_categories")
+}
+
+model BlogTag {
+  id             Int           @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int           @db.UnsignedInt
+  name           String        @db.VarChar(80)
+  slug           String        @db.VarChar(100)
+  posts          BlogPostTag[]
+
+  @@unique([organizationId, slug])
+  @@map("blog_tags")
+}
+
+model BlogPost {
+  id              Int           @id @default(autoincrement()) @db.UnsignedInt
+  publicId        String        @unique @default(uuid()) @db.Char(36)
+  organizationId  Int           @db.UnsignedInt
+  categoryId      Int?          @db.UnsignedInt
+  authorId        Int?          @db.UnsignedInt
+  title           String        @db.VarChar(200)
+  slug            String        @db.VarChar(191)
+  excerpt         String?       @db.VarChar(500)
+  content         String        @db.LongText
+  coverImageUrl   String?       @db.VarChar(500)
+  seoTitle        String?       @db.VarChar(70)
+  metaDescription String?       @db.VarChar(170)
+  canonicalUrl    String?       @db.VarChar(500)
+  robotsIndex     Boolean       @default(true)
+  status          ContentStatus @default(DRAFT)
+  readingMinutes  Int?          @db.UnsignedSmallInt
+  publishedAt     DateTime?     @db.DateTime(3)
+  createdAt       DateTime      @default(now()) @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @db.DateTime(3)
+  deletedAt       DateTime?     @db.DateTime(3)
+  category        BlogCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  author          User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  tags            BlogPostTag[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, publishedAt])
+  @@map("blog_posts")
+}
+
+model BlogPostTag {
+  postId Int      @db.UnsignedInt
+  tagId  Int      @db.UnsignedInt
+  post   BlogPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    BlogTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+  @@map("blog_post_tags")
+}
+
+// ---------------------------------------------------------------------
+// Portfolio, case studies, testimonials
+// ---------------------------------------------------------------------
+
+model PortfolioItem {
+  id             Int           @id @default(autoincrement()) @db.UnsignedInt
+  publicId       String        @unique @default(uuid()) @db.Char(36)
+  organizationId Int           @db.UnsignedInt
+  industryId     Int?          @db.UnsignedInt
+  serviceId      Int?          @db.UnsignedInt
+  title          String        @db.VarChar(200)
+  slug           String        @db.VarChar(191)
+  clientName     String?       @db.VarChar(160)
+  summary        String?       @db.VarChar(500)
+  description    String?       @db.LongText
+  coverImageUrl  String?       @db.VarChar(500)
+  gallery        Json?
+  projectUrl     String?       @db.VarChar(500)
+  isPlaceholder  Boolean       @default(false)
+  status         ContentStatus @default(DRAFT)
+  sortOrder      Int           @default(0)
+  publishedAt    DateTime?     @db.DateTime(3)
+  createdAt      DateTime      @default(now()) @db.DateTime(3)
+  updatedAt      DateTime      @updatedAt @db.DateTime(3)
+  deletedAt      DateTime?     @db.DateTime(3)
+  industry       Industry?     @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  service        Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, sortOrder])
+  @@map("portfolio_items")
+}
+
+model CaseStudy {
+  id              Int           @id @default(autoincrement()) @db.UnsignedInt
+  publicId        String        @unique @default(uuid()) @db.Char(36)
+  organizationId  Int           @db.UnsignedInt
+  industryId      Int?          @db.UnsignedInt
+  serviceId       Int?          @db.UnsignedInt
+  title           String        @db.VarChar(200)
+  slug            String        @db.VarChar(191)
+  clientName      String?       @db.VarChar(160)
+  summary         String?       @db.VarChar(500)
+  challenge       String?       @db.LongText
+  solution        String?       @db.LongText
+  results         String?       @db.LongText
+  metrics         Json?
+  coverImageUrl   String?       @db.VarChar(500)
+  seoTitle        String?       @db.VarChar(70)
+  metaDescription String?       @db.VarChar(170)
+  isPlaceholder   Boolean       @default(false)
+  isVerified      Boolean       @default(false)
+  status          ContentStatus @default(DRAFT)
+  publishedAt     DateTime?     @db.DateTime(3)
+  createdAt       DateTime      @default(now()) @db.DateTime(3)
+  updatedAt       DateTime      @updatedAt @db.DateTime(3)
+  deletedAt       DateTime?     @db.DateTime(3)
+  industry        Industry?     @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  service         Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  locationPages   LocationPageCaseStudy[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, publishedAt])
+  @@map("case_studies")
+}
+
+model Testimonial {
+  id                Int           @id @default(autoincrement()) @db.UnsignedInt
+  organizationId    Int           @db.UnsignedInt
+  authorName        String        @db.VarChar(160)
+  authorTitle       String?       @db.VarChar(160)
+  company           String?       @db.VarChar(160)
+  content           String        @db.Text
+  rating            Int?          @db.UnsignedTinyInt
+  avatarUrl         String?       @db.VarChar(500)
+  isVerified        Boolean       @default(false)
+  consentObtainedAt DateTime?     @db.DateTime(3)
+  isPlaceholder     Boolean       @default(false)
+  status            ContentStatus @default(DRAFT)
+  sortOrder         Int           @default(0)
+  createdAt         DateTime      @default(now()) @db.DateTime(3)
+  updatedAt         DateTime      @updatedAt @db.DateTime(3)
+  locationPages     LocationPageTestimonial[]
+
+  @@index([organizationId, status, sortOrder])
+  @@map("testimonials")
+}
+
+// ---------------------------------------------------------------------
+// CRM & leads
+// ---------------------------------------------------------------------
+
+model LeadSource {
+  id             Int    @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int    @db.UnsignedInt
+  key            String @db.VarChar(50)
+  name           String @db.VarChar(100)
+  leads          Lead[]
+
+  @@unique([organizationId, key])
+  @@map("lead_sources")
+}
+
+model Lead {
+  id                Int        @id @default(autoincrement()) @db.UnsignedInt
+  publicId          String     @unique @default(uuid()) @db.Char(36)
+  organizationId    Int        @db.UnsignedInt
+  sourceId          Int?       @db.UnsignedInt
+  fullName          String     @db.VarChar(160)
+  email             String     @db.VarChar(191)
+  phone             String?    @db.VarChar(32)
+  company           String?    @db.VarChar(160)
+  website           String?    @db.VarChar(255)
+  country           String?    @db.VarChar(100)
+  city              String?    @db.VarChar(100)
+  serviceInterest   String?    @db.VarChar(160)
+  budget            String?    @db.VarChar(60)
+  message           String?    @db.Text
+  status            LeadStatus @default(NEW)
+  priority          Priority   @default(MEDIUM)
+  assignedToId      Int?       @db.UnsignedInt
+  convertedClientId Int?       @db.UnsignedInt
+  convertedAt       DateTime?  @db.DateTime(3)
+  utmSource         String?    @db.VarChar(100)
+  utmMedium         String?    @db.VarChar(100)
+  utmCampaign       String?    @db.VarChar(100)
+  landingPage       String?    @db.VarChar(500)
+  ipAddress         String?    @db.VarChar(45)
+  createdAt         DateTime   @default(now()) @db.DateTime(3)
+  updatedAt         DateTime   @updatedAt @db.DateTime(3)
+  deletedAt         DateTime?  @db.DateTime(3)
+  source            LeadSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  assignedTo        User?       @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  convertedClient   Client?     @relation("ConvertedLead", fields: [convertedClientId], references: [id], onDelete: SetNull)
+  activities        LeadActivity[]
+  notes             LeadNote[]
+  submissions       ContactSubmission[]
+
+  @@index([organizationId, status, createdAt])
+  @@index([assignedToId, status])
+  @@index([email])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id          Int              @id @default(autoincrement()) @db.UnsignedInt
+  leadId      Int              @db.UnsignedInt
+  type        LeadActivityType
+  description String           @db.VarChar(500)
+  metadata    Json?
+  actorId     Int?             @db.UnsignedInt
+  createdAt   DateTime         @default(now()) @db.DateTime(3)
+  lead        Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
+}
+
+model LeadNote {
+  id        Int      @id @default(autoincrement()) @db.UnsignedInt
+  leadId    Int      @db.UnsignedInt
+  authorId  Int      @db.UnsignedInt
+  content   String   @db.Text
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id])
+
+  @@index([leadId, createdAt])
+  @@map("lead_notes")
+}
+
+model ContactSubmission {
+  id                Int      @id @default(autoincrement()) @db.UnsignedInt
+  organizationId    Int      @db.UnsignedInt
+  leadId            Int?     @db.UnsignedInt
+  formKey           String   @db.VarChar(50)
+  payload           Json
+  ipAddress         String?  @db.VarChar(45)
+  userAgent         String?  @db.VarChar(500)
+  turnstileVerified Boolean  @default(false)
+  createdAt         DateTime @default(now()) @db.DateTime(3)
+  lead              Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@map("contact_submissions")
+}
+
+// ---------------------------------------------------------------------
+// Clients
+// ---------------------------------------------------------------------
+
+model Client {
+  id               Int          @id @default(autoincrement()) @db.UnsignedInt
+  publicId         String       @unique @default(uuid()) @db.Char(36)
+  organizationId   Int          @db.UnsignedInt
+  companyName      String       @db.VarChar(200)
+  legalName        String?      @db.VarChar(200)
+  gstin            String?      @db.VarChar(15)
+  website          String?      @db.VarChar(255)
+  industryId       Int?         @db.UnsignedInt
+  email            String       @db.VarChar(191)
+  phone            String?      @db.VarChar(32)
+  addressLine1     String?      @db.VarChar(255)
+  addressLine2     String?      @db.VarChar(255)
+  city             String?      @db.VarChar(100)
+  state            String?      @db.VarChar(100)
+  stateCode        String?      @db.VarChar(4)
+  countryCode      String       @default("IN") @db.Char(2)
+  postalCode       String?      @db.VarChar(16)
+  currencyCode     String       @default("INR") @db.Char(3)
+  accountManagerId Int?         @db.UnsignedInt
+  status           ClientStatus @default(PROSPECT)
+  notes            String?      @db.Text
+  createdAt        DateTime     @default(now()) @db.DateTime(3)
+  updatedAt        DateTime     @updatedAt @db.DateTime(3)
+  deletedAt        DateTime?    @db.DateTime(3)
+  industry         Industry?    @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  accountManager   User?        @relation("AccountManager", fields: [accountManagerId], references: [id], onDelete: SetNull)
+  currency         Currency     @relation(fields: [currencyCode], references: [code])
+
+  contacts      ClientContact[]
+  services      ClientService[]
+  projects      Project[]
+  invoices      Invoice[]
+  reports       Report[]
+  files         StoredFile[]
+  tickets       SupportTicket[]
+  convertedFrom Lead[]          @relation("ConvertedLead")
+
+  @@index([organizationId, status, createdAt])
+  @@index([accountManagerId])
+  @@map("clients")
+}
+
+model ClientContact {
+  id             Int      @id @default(autoincrement()) @db.UnsignedInt
+  clientId       Int      @db.UnsignedInt
+  userId         Int?     @db.UnsignedInt
+  fullName       String   @db.VarChar(160)
+  email          String   @db.VarChar(191)
+  phone          String?  @db.VarChar(32)
+  designation    String?  @db.VarChar(120)
+  isPrimary      Boolean  @default(false)
+  canViewBilling Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+  client         Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([clientId, email])
+  @@index([userId])
+  @@map("client_contacts")
+}
+
+model ClientService {
+  id            Int                 @id @default(autoincrement()) @db.UnsignedInt
+  publicId      String              @unique @default(uuid()) @db.Char(36)
+  clientId      Int                 @db.UnsignedInt
+  serviceId     Int                 @db.UnsignedInt
+  pricingPlanId Int?                @db.UnsignedInt
+  status        ClientServiceStatus @default(PENDING_CONFIRMATION)
+  startDate     DateTime?           @db.Date
+  endDate       DateTime?           @db.Date
+  agreedPrice   Decimal             @db.Decimal(19, 4)
+  currencyCode  String              @db.Char(3)
+  billingPeriod BillingPeriod       @default(MONTHLY)
+  confirmedAt   DateTime?           @db.DateTime(3)
+  confirmedById Int?                @db.UnsignedInt
+  notes         String?             @db.Text
+  createdAt     DateTime            @default(now()) @db.DateTime(3)
+  updatedAt     DateTime            @updatedAt @db.DateTime(3)
+  client        Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  service       Service             @relation(fields: [serviceId], references: [id])
+  pricingPlan   PricingPlan?        @relation(fields: [pricingPlanId], references: [id], onDelete: SetNull)
+  currency      Currency            @relation(fields: [currencyCode], references: [code])
+  projects      Project[]
+
+  @@index([clientId, status])
+  @@map("client_services")
+}
+
+// ---------------------------------------------------------------------
+// Projects, tasks, reports
+// ---------------------------------------------------------------------
+
+model Project {
+  id              Int            @id @default(autoincrement()) @db.UnsignedInt
+  publicId        String         @unique @default(uuid()) @db.Char(36)
+  organizationId  Int            @db.UnsignedInt
+  clientId        Int            @db.UnsignedInt
+  clientServiceId Int?           @db.UnsignedInt
+  code            String         @unique @db.VarChar(30)
+  name            String         @db.VarChar(200)
+  description     String?        @db.Text
+  status          ProjectStatus  @default(PLANNING)
+  priority        Priority       @default(MEDIUM)
+  startDate       DateTime?      @db.Date
+  dueDate         DateTime?      @db.Date
+  completedAt     DateTime?      @db.DateTime(3)
+  managerId       Int?           @db.UnsignedInt
+  progress        Int            @default(0) @db.UnsignedTinyInt
+  budget          Decimal?       @db.Decimal(19, 4)
+  currencyCode    String?        @db.Char(3)
+  createdAt       DateTime       @default(now()) @db.DateTime(3)
+  updatedAt       DateTime       @updatedAt @db.DateTime(3)
+  deletedAt       DateTime?      @db.DateTime(3)
+  client          Client         @relation(fields: [clientId], references: [id])
+  clientService   ClientService? @relation(fields: [clientServiceId], references: [id], onDelete: SetNull)
+  manager         User?          @relation("ProjectManager", fields: [managerId], references: [id], onDelete: SetNull)
+
+  members     ProjectMember[]
+  milestones  Milestone[]
+  tasks       Task[]
+  comments    ProjectComment[]
+  files       StoredFile[]
+  reports     Report[]
+  invoices    Invoice[]
+  jobs        Job[]
+  assignments FreelancerAssignment[]
+  tickets     SupportTicket[]
+
+  @@index([organizationId, status, updatedAt])
+  @@index([clientId, status])
+  @@index([managerId])
+  @@map("projects")
+}
+
+model ProjectMember {
+  projectId Int               @db.UnsignedInt
+  userId    Int               @db.UnsignedInt
+  role      ProjectMemberRole @default(MEMBER)
+  addedAt   DateTime          @default(now()) @db.DateTime(3)
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+model Milestone {
+  id          Int             @id @default(autoincrement()) @db.UnsignedInt
+  publicId    String          @unique @default(uuid()) @db.Char(36)
+  projectId   Int             @db.UnsignedInt
+  title       String          @db.VarChar(200)
+  description String?         @db.Text
+  dueDate     DateTime?       @db.Date
+  status      MilestoneStatus @default(PENDING)
+  sortOrder   Int             @default(0)
+  completedAt DateTime?       @db.DateTime(3)
+  createdAt   DateTime        @default(now()) @db.DateTime(3)
+  updatedAt   DateTime        @updatedAt @db.DateTime(3)
+  project     Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+
+  @@index([projectId, sortOrder])
+  @@map("milestones")
+}
+
+model Task {
+  id              Int              @id @default(autoincrement()) @db.UnsignedInt
+  publicId        String           @unique @default(uuid()) @db.Char(36)
+  projectId       Int              @db.UnsignedInt
+  milestoneId     Int?             @db.UnsignedInt
+  title           String           @db.VarChar(200)
+  description     String?          @db.Text
+  status          TaskStatus       @default(TODO)
+  priority        Priority         @default(MEDIUM)
+  dueDate         DateTime?        @db.Date
+  completedAt     DateTime?        @db.DateTime(3)
+  isClientVisible Boolean          @default(true)
+  sortOrder       Int              @default(0)
+  createdById     Int?             @db.UnsignedInt
+  createdAt       DateTime         @default(now()) @db.DateTime(3)
+  updatedAt       DateTime         @updatedAt @db.DateTime(3)
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone       Milestone?       @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  assignments     TaskAssignment[]
+  comments        ProjectComment[]
+  submissions     TaskSubmission[]
+
+  @@index([projectId, status, sortOrder])
+  @@index([milestoneId])
+  @@map("tasks")
+}
+
+model TaskAssignment {
+  id           Int      @id @default(autoincrement()) @db.UnsignedInt
+  taskId       Int      @db.UnsignedInt
+  userId       Int      @db.UnsignedInt
+  assignedById Int?     @db.UnsignedInt
+  assignedAt   DateTime @default(now()) @db.DateTime(3)
+  task         Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user         User     @relation("TaskAssignee", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([userId])
+  @@map("task_assignments")
+}
+
+model ProjectComment {
+  id         Int              @id @default(autoincrement()) @db.UnsignedInt
+  publicId   String           @unique @default(uuid()) @db.Char(36)
+  projectId  Int              @db.UnsignedInt
+  taskId     Int?             @db.UnsignedInt
+  parentId   Int?             @db.UnsignedInt
+  authorId   Int              @db.UnsignedInt
+  content    String           @db.Text
+  isInternal Boolean          @default(false)
+  createdAt  DateTime         @default(now()) @db.DateTime(3)
+  updatedAt  DateTime         @updatedAt @db.DateTime(3)
+  deletedAt  DateTime?        @db.DateTime(3)
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task       Task?            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  author     User             @relation(fields: [authorId], references: [id])
+  parent     ProjectComment?  @relation("CommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies    ProjectComment[] @relation("CommentThread")
+
+  @@index([projectId, createdAt])
+  @@index([taskId])
+  @@map("project_comments")
+}
+
+model Report {
+  id          Int          @id @default(autoincrement()) @db.UnsignedInt
+  publicId    String       @unique @default(uuid()) @db.Char(36)
+  projectId   Int          @db.UnsignedInt
+  clientId    Int          @db.UnsignedInt
+  type        ReportType
+  title       String       @db.VarChar(200)
+  summary     String?      @db.Text
+  periodStart DateTime?    @db.Date
+  periodEnd   DateTime?    @db.Date
+  data        Json?
+  status      PublishState @default(DRAFT)
+  publishedAt DateTime?    @db.DateTime(3)
+  createdById Int?         @db.UnsignedInt
+  createdAt   DateTime     @default(now()) @db.DateTime(3)
+  updatedAt   DateTime     @updatedAt @db.DateTime(3)
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  client      Client       @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  files       ReportFile[]
+
+  @@index([clientId, type, status])
+  @@index([projectId, createdAt])
+  @@map("reports")
+}
+
+model ReportFile {
+  reportId Int        @db.UnsignedInt
+  fileId   Int        @db.UnsignedInt
+  report   Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  file     StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([reportId, fileId])
+  @@map("report_files")
+}
+
+// ---------------------------------------------------------------------
+// Freelancers
+// ---------------------------------------------------------------------
+
+model FreelancerProfile {
+  id                     Int                @id @default(autoincrement()) @db.UnsignedInt
+  publicId               String             @unique @default(uuid()) @db.Char(36)
+  userId                 Int                @unique @db.UnsignedInt
+  headline               String?            @db.VarChar(200)
+  introduction           String?            @db.Text
+  country                String             @db.VarChar(100)
+  city                   String?            @db.VarChar(100)
+  experienceYears        Int                @default(0) @db.UnsignedTinyInt
+  availability           Availability       @default(PART_TIME)
+  expectedRate           Decimal?           @db.Decimal(19, 4)
+  rateUnit               RateUnit           @default(HOURLY)
+  currencyCode           String             @default("INR") @db.Char(3)
+  portfolioUrl           String?            @db.VarChar(500)
+  resumeFileId           Int?               @db.UnsignedInt
+  photoFileId            Int?               @db.UnsignedInt
+  approvalStatus         FreelancerApproval @default(PENDING)
+  approvedById           Int?               @db.UnsignedInt
+  approvedAt             DateTime?          @db.DateTime(3)
+  rejectionReason        String?            @db.VarChar(500)
+  payoutDetailsEncrypted String?            @db.Text
+  createdAt              DateTime           @default(now()) @db.DateTime(3)
+  updatedAt              DateTime           @updatedAt @db.DateTime(3)
+  deletedAt              DateTime?          @db.DateTime(3)
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currency               Currency           @relation(fields: [currencyCode], references: [code])
+
+  skills         FreelancerSkill[]
+  portfolioItems FreelancerPortfolioItem[]
+  applications   JobApplication[]
+  assignments    FreelancerAssignment[]
+  contracts      FreelancerContract[]
+  payouts        FreelancerPayout[]
+
+  @@index([approvalStatus, createdAt])
+  @@map("freelancer_profiles")
+}
+
+model Skill {
+  id          Int               @id @default(autoincrement()) @db.UnsignedInt
+  name        String            @unique @db.VarChar(100)
+  slug        String            @unique @db.VarChar(120)
+  freelancers FreelancerSkill[]
+  jobs        JobSkill[]
+
+  @@map("skills")
+}
+
+model FreelancerSkill {
+  freelancerId Int               @db.UnsignedInt
+  skillId      Int               @db.UnsignedInt
+  level        SkillLevel        @default(INTERMEDIATE)
+  freelancer   FreelancerProfile @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  skill        Skill             @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([freelancerId, skillId])
+  @@index([skillId])
+  @@map("freelancer_skills")
+}
+
+model FreelancerPortfolioItem {
+  id           Int               @id @default(autoincrement()) @db.UnsignedInt
+  freelancerId Int               @db.UnsignedInt
+  title        String            @db.VarChar(200)
+  description  String?           @db.Text
+  url          String?           @db.VarChar(500)
+  createdAt    DateTime          @default(now()) @db.DateTime(3)
+  freelancer   FreelancerProfile @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+
+  @@index([freelancerId])
+  @@map("freelancer_portfolio_items")
+}
+
+model JobCategory {
+  id             Int     @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int     @db.UnsignedInt
+  name           String  @db.VarChar(120)
+  slug           String  @db.VarChar(140)
+  description    String? @db.Text
+  sortOrder      Int     @default(0)
+  isActive       Boolean @default(true)
+  jobs           Job[]
+
+  @@unique([organizationId, slug])
+  @@map("job_categories")
+}
+
+// ---------------------------------------------------------------------
+// Jobs, applications, assignments, contracts
+// ---------------------------------------------------------------------
+
+model Job {
+  id                  Int         @id @default(autoincrement()) @db.UnsignedInt
+  publicId            String      @unique @default(uuid()) @db.Char(36)
+  organizationId      Int         @db.UnsignedInt
+  categoryId          Int         @db.UnsignedInt
+  projectId           Int?        @db.UnsignedInt
+  title               String      @db.VarChar(200)
+  slug                String      @db.VarChar(191)
+  description         String      @db.LongText
+  requirements        String?     @db.Text
+  budgetType          BudgetType  @default(FIXED)
+  budgetMin           Decimal?    @db.Decimal(19, 4)
+  budgetMax           Decimal?    @db.Decimal(19, 4)
+  currencyCode        String      @default("INR") @db.Char(3)
+  experienceLevel     SkillLevel  @default(INTERMEDIATE)
+  locationType        String      @default("REMOTE") @db.VarChar(30)
+  status              JobStatus   @default(DRAFT)
+  applicationDeadline DateTime?   @db.DateTime(3)
+  maxAssignees        Int         @default(1) @db.UnsignedSmallInt
+  createdById         Int?        @db.UnsignedInt
+  publishedAt         DateTime?   @db.DateTime(3)
+  createdAt           DateTime    @default(now()) @db.DateTime(3)
+  updatedAt           DateTime    @updatedAt @db.DateTime(3)
+  deletedAt           DateTime?   @db.DateTime(3)
+  category            JobCategory @relation(fields: [categoryId], references: [id])
+  project             Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  currency            Currency    @relation(fields: [currencyCode], references: [code])
+  skills              JobSkill[]
+  applications        JobApplication[]
+  assignments         FreelancerAssignment[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, status, publishedAt])
+  @@index([categoryId, status])
+  @@map("jobs")
+}
+
+model JobSkill {
+  jobId   Int   @db.UnsignedInt
+  skillId Int   @db.UnsignedInt
+  job     Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill   Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, skillId])
+  @@index([skillId])
+  @@map("job_skills")
+}
+
+model JobApplication {
+  id            Int               @id @default(autoincrement()) @db.UnsignedInt
+  publicId      String            @unique @default(uuid()) @db.Char(36)
+  jobId         Int               @db.UnsignedInt
+  freelancerId  Int               @db.UnsignedInt
+  coverLetter   String            @db.Text
+  proposedRate  Decimal?          @db.Decimal(19, 4)
+  currencyCode  String            @db.Char(3)
+  estimatedDays Int?              @db.UnsignedSmallInt
+  status        ApplicationStatus @default(SUBMITTED)
+  createdAt     DateTime          @default(now()) @db.DateTime(3)
+  updatedAt     DateTime          @updatedAt @db.DateTime(3)
+  job           Job               @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  freelancer    FreelancerProfile @relation(fields: [freelancerId], references: [id], onDelete: Cascade)
+  history       ApplicationStatusHistory[]
+  assignment    FreelancerAssignment?
+
+  @@unique([jobId, freelancerId])
+  @@index([freelancerId, createdAt])
+  @@index([jobId, status])
+  @@map("job_applications")
+}
+
+model ApplicationStatusHistory {
+  id            Int                @id @default(autoincrement()) @db.UnsignedInt
+  applicationId Int                @db.UnsignedInt
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  note          String?            @db.VarChar(500)
+  changedById   Int?               @db.UnsignedInt
+  createdAt     DateTime           @default(now()) @db.DateTime(3)
+  application   JobApplication     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@map("application_status_history")
+}
+
+model FreelancerAssignment {
+  id            Int               @id @default(autoincrement()) @db.UnsignedInt
+  publicId      String            @unique @default(uuid()) @db.Char(36)
+  organizationId Int              @db.UnsignedInt
+  freelancerId  Int               @db.UnsignedInt
+  jobId         Int?              @db.UnsignedInt
+  applicationId Int?              @unique @db.UnsignedInt
+  projectId     Int?              @db.UnsignedInt
+  title         String            @db.VarChar(200)
+  description   String?           @db.Text
+  agreedAmount  Decimal           @db.Decimal(19, 4)
+  currencyCode  String            @db.Char(3)
+  dueDate       DateTime?         @db.Date
+  status        AssignmentStatus  @default(ASSIGNED)
+  assignedById  Int?              @db.UnsignedInt
+  startedAt     DateTime?         @db.DateTime(3)
+  completedAt   DateTime?         @db.DateTime(3)
+  createdAt     DateTime          @default(now()) @db.DateTime(3)
+  updatedAt     DateTime          @updatedAt @db.DateTime(3)
+  freelancer    FreelancerProfile @relation(fields: [freelancerId], references: [id])
+  job           Job?              @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  application   JobApplication?   @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  project       Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  currency      Currency          @relation(fields: [currencyCode], references: [code])
+  submissions   TaskSubmission[]
+  contract      FreelancerContract?
+  payoutItems   PayoutItem[]
+
+  @@index([freelancerId, status])
+  @@index([projectId])
+  @@map("freelancer_assignments")
+}
+
+model FreelancerContract {
+  id           Int                  @id @default(autoincrement()) @db.UnsignedInt
+  publicId     String               @unique @default(uuid()) @db.Char(36)
+  assignmentId Int                  @unique @db.UnsignedInt
+  freelancerId Int                  @db.UnsignedInt
+  terms        String               @db.LongText
+  amount       Decimal              @db.Decimal(19, 4)
+  currencyCode String               @db.Char(3)
+  startDate    DateTime?            @db.Date
+  endDate      DateTime?            @db.Date
+  status       ContractStatus       @default(DRAFT)
+  sentAt       DateTime?            @db.DateTime(3)
+  respondedAt  DateTime?            @db.DateTime(3)
+  responseIp   String?              @db.VarChar(45)
+  createdById  Int?                 @db.UnsignedInt
+  createdAt    DateTime             @default(now()) @db.DateTime(3)
+  updatedAt    DateTime             @updatedAt @db.DateTime(3)
+  assignment   FreelancerAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  freelancer   FreelancerProfile    @relation(fields: [freelancerId], references: [id])
+
+  @@index([freelancerId, status])
+  @@map("freelancer_contracts")
+}
+
+// Work submissions for freelancer assignments (optionally tied to a project task)
+model TaskSubmission {
+  id            Int                  @id @default(autoincrement()) @db.UnsignedInt
+  publicId      String               @unique @default(uuid()) @db.Char(36)
+  assignmentId  Int                  @db.UnsignedInt
+  taskId        Int?                 @db.UnsignedInt
+  submittedById Int                  @db.UnsignedInt
+  version       Int                  @db.UnsignedInt
+  notes         String?              @db.Text
+  deliverableUrl String?             @db.VarChar(500)
+  status        SubmissionStatus     @default(SUBMITTED)
+  reviewedById  Int?                 @db.UnsignedInt
+  reviewedAt    DateTime?            @db.DateTime(3)
+  reviewNote    String?              @db.Text
+  createdAt     DateTime             @default(now()) @db.DateTime(3)
+  assignment    FreelancerAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  task          Task?                @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  files         SubmissionFile[]
+  revisions     TaskRevision[]
+
+  @@unique([assignmentId, version])
+  @@map("task_submissions")
+}
+
+model SubmissionFile {
+  submissionId Int            @db.UnsignedInt
+  fileId       Int            @db.UnsignedInt
+  submission   TaskSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  file         StoredFile     @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([submissionId, fileId])
+  @@map("task_submission_files")
+}
+
+model TaskRevision {
+  id            Int            @id @default(autoincrement()) @db.UnsignedInt
+  submissionId  Int            @db.UnsignedInt
+  requestedById Int            @db.UnsignedInt
+  reason        String         @db.Text
+  createdAt     DateTime       @default(now()) @db.DateTime(3)
+  resolvedAt    DateTime?      @db.DateTime(3)
+  submission    TaskSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+  @@map("task_revisions")
+}
+
+// ---------------------------------------------------------------------
+// Finance
+// ---------------------------------------------------------------------
+
+model Currency {
+  code      String  @id @db.Char(3)
+  name      String  @db.VarChar(60)
+  symbol    String  @db.VarChar(8)
+  decimals  Int     @default(2) @db.UnsignedTinyInt
+  isActive  Boolean @default(true)
+
+  pricingPlans   PricingPlan[]
+  clients        Client[]
+  clientServices ClientService[]
+  freelancers    FreelancerProfile[]
+  jobs           Job[]
+  assignments    FreelancerAssignment[]
+  invoices       Invoice[]
+  payments       Payment[]
+  payouts        FreelancerPayout[]
+  transactions   FinancialTransaction[]
+
+  @@map("currencies")
+}
+
+model TaxRate {
+  id             Int           @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int           @db.UnsignedInt
+  name           String        @db.VarChar(80)
+  code           String        @db.VarChar(30)
+  rate           Decimal       @db.Decimal(7, 4)
+  type           TaxType
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now()) @db.DateTime(3)
+  items          InvoiceItem[]
+
+  @@unique([organizationId, code])
+  @@map("tax_rates")
+}
+
+model InvoiceSequence {
+  id             Int    @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int    @db.UnsignedInt
+  prefix         String @db.VarChar(20)
+  fiscalYear     String @db.VarChar(9)
+  nextNumber     Int    @default(1) @db.UnsignedInt
+
+  @@unique([organizationId, prefix, fiscalYear])
+  @@map("invoice_sequences")
+}
+
+model Invoice {
+  id             Int           @id @default(autoincrement()) @db.UnsignedInt
+  publicId       String        @unique @default(uuid()) @db.Char(36)
+  organizationId Int           @db.UnsignedInt
+  clientId       Int           @db.UnsignedInt
+  projectId      Int?          @db.UnsignedInt
+  invoiceNumber  String?       @unique @db.VarChar(40)
+  status         InvoiceStatus @default(DRAFT)
+  currencyCode   String        @db.Char(3)
+  issueDate      DateTime?     @db.Date
+  dueDate        DateTime?     @db.Date
+  subtotal       Decimal       @default(0) @db.Decimal(19, 4)
+  discountTotal  Decimal       @default(0) @db.Decimal(19, 4)
+  taxTotal       Decimal       @default(0) @db.Decimal(19, 4)
+  total          Decimal       @default(0) @db.Decimal(19, 4)
+  amountPaid     Decimal       @default(0) @db.Decimal(19, 4)
+  amountRefunded Decimal       @default(0) @db.Decimal(19, 4)
+  balanceDue     Decimal       @default(0) @db.Decimal(19, 4)
+  placeOfSupply  String?       @db.VarChar(100)
+  notes          String?       @db.Text
+  terms          String?       @db.Text
+  billingSnapshot Json?
+  sellerSnapshot  Json?
+  issuedAt       DateTime?     @db.DateTime(3)
+  voidedAt       DateTime?     @db.DateTime(3)
+  voidReason     String?       @db.VarChar(500)
+  createdById    Int?          @db.UnsignedInt
+  createdAt      DateTime      @default(now()) @db.DateTime(3)
+  updatedAt      DateTime      @updatedAt @db.DateTime(3)
+  client         Client        @relation(fields: [clientId], references: [id])
+  project        Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  currency       Currency      @relation(fields: [currencyCode], references: [code])
+  items          InvoiceItem[]
+  statusHistory  InvoiceStatusHistory[]
+  paymentOrders  PaymentOrder[]
+  payments       Payment[]
+  transactions   FinancialTransaction[]
+
+  @@index([organizationId, status, dueDate])
+  @@index([clientId, status, createdAt])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          Int      @id @default(autoincrement()) @db.UnsignedInt
+  invoiceId   Int      @db.UnsignedInt
+  description String   @db.VarChar(500)
+  sacCode     String?  @db.VarChar(12)
+  quantity    Decimal  @db.Decimal(12, 3)
+  unitPrice   Decimal  @db.Decimal(19, 4)
+  discount    Decimal  @default(0) @db.Decimal(19, 4)
+  taxRateId   Int?     @db.UnsignedInt
+  taxName     String?  @db.VarChar(80)
+  taxType     TaxType?
+  taxRate     Decimal  @default(0) @db.Decimal(7, 4)
+  taxAmount   Decimal  @default(0) @db.Decimal(19, 4)
+  lineTotal   Decimal  @db.Decimal(19, 4)
+  sortOrder   Int      @default(0)
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  tax         TaxRate? @relation(fields: [taxRateId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId, sortOrder])
+  @@map("invoice_items")
+}
+
+model InvoiceStatusHistory {
+  id          Int            @id @default(autoincrement()) @db.UnsignedInt
+  invoiceId   Int            @db.UnsignedInt
+  fromStatus  InvoiceStatus?
+  toStatus    InvoiceStatus
+  note        String?        @db.VarChar(500)
+  changedById Int?           @db.UnsignedInt
+  createdAt   DateTime       @default(now()) @db.DateTime(3)
+  invoice     Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, createdAt])
+  @@map("invoice_status_history")
+}
+
+model PaymentOrder {
+  id              Int                @id @default(autoincrement()) @db.UnsignedInt
+  publicId        String             @unique @default(uuid()) @db.Char(36)
+  invoiceId       Int                @db.UnsignedInt
+  provider        PaymentProvider
+  providerOrderId String             @db.VarChar(191)
+  amount          Decimal            @db.Decimal(19, 4)
+  currencyCode    String             @db.Char(3)
+  status          PaymentOrderStatus @default(CREATED)
+  idempotencyKey  String             @unique @db.VarChar(100)
+  createdById     Int?               @db.UnsignedInt
+  metadata        Json?
+  expiresAt       DateTime?          @db.DateTime(3)
+  createdAt       DateTime           @default(now()) @db.DateTime(3)
+  updatedAt       DateTime           @updatedAt @db.DateTime(3)
+  invoice         Invoice            @relation(fields: [invoiceId], references: [id])
+  payments        Payment[]
+
+  @@unique([provider, providerOrderId])
+  @@index([invoiceId, status])
+  @@map("payment_orders")
+}
+
+model Payment {
+  id                 Int                 @id @default(autoincrement()) @db.UnsignedInt
+  publicId           String              @unique @default(uuid()) @db.Char(36)
+  organizationId     Int                 @db.UnsignedInt
+  invoiceId          Int                 @db.UnsignedInt
+  paymentOrderId     Int?                @db.UnsignedInt
+  provider           PaymentProvider
+  providerPaymentId  String              @db.VarChar(191)
+  amount             Decimal             @db.Decimal(19, 4)
+  amountRefunded     Decimal             @default(0) @db.Decimal(19, 4)
+  currencyCode       String              @db.Char(3)
+  status             PaymentStatus
+  method             String?             @db.VarChar(50)
+  verificationSource VerificationSource
+  verifiedAt         DateTime            @db.DateTime(3)
+  capturedAt         DateTime?           @db.DateTime(3)
+  failureReason      String?             @db.VarChar(500)
+  recordedById       Int?                @db.UnsignedInt
+  metadata           Json?
+  createdAt          DateTime            @default(now()) @db.DateTime(3)
+  updatedAt          DateTime            @updatedAt @db.DateTime(3)
+  invoice            Invoice             @relation(fields: [invoiceId], references: [id])
+  paymentOrder       PaymentOrder?       @relation(fields: [paymentOrderId], references: [id], onDelete: SetNull)
+  currency           Currency            @relation(fields: [currencyCode], references: [code])
+  refunds            Refund[]
+  transactions       FinancialTransaction[]
+
+  @@unique([provider, providerPaymentId])
+  @@index([organizationId, status, capturedAt])
+  @@index([invoiceId])
+  @@map("payments")
+}
+
+model PaymentWebhookEvent {
+  id             Int             @id @default(autoincrement()) @db.UnsignedInt
+  provider       PaymentProvider
+  eventId        String          @db.VarChar(191)
+  eventType      String          @db.VarChar(100)
+  signatureValid Boolean
+  payload        Json
+  status         WebhookStatus   @default(RECEIVED)
+  attempts       Int             @default(0) @db.UnsignedSmallInt
+  error          String?         @db.Text
+  receivedAt     DateTime        @default(now()) @db.DateTime(3)
+  processedAt    DateTime?       @db.DateTime(3)
+
+  @@unique([provider, eventId])
+  @@index([status, receivedAt])
+  @@map("payment_webhook_events")
+}
+
+model Refund {
+  id               Int             @id @default(autoincrement()) @db.UnsignedInt
+  publicId         String          @unique @default(uuid()) @db.Char(36)
+  paymentId        Int             @db.UnsignedInt
+  provider         PaymentProvider
+  providerRefundId String?         @db.VarChar(191)
+  amount           Decimal         @db.Decimal(19, 4)
+  currencyCode     String          @db.Char(3)
+  reason           String?         @db.VarChar(500)
+  status           RefundStatus    @default(PENDING)
+  requestedById    Int?            @db.UnsignedInt
+  processedAt      DateTime?       @db.DateTime(3)
+  failureReason    String?         @db.VarChar(500)
+  createdAt        DateTime        @default(now()) @db.DateTime(3)
+  updatedAt        DateTime        @updatedAt @db.DateTime(3)
+  payment          Payment         @relation(fields: [paymentId], references: [id])
+  transactions     FinancialTransaction[]
+
+  @@unique([provider, providerRefundId])
+  @@index([paymentId])
+  @@map("refunds")
+}
+
+// Immutable ledger: rows are never updated or deleted. Corrections are REVERSAL rows.
+model FinancialTransaction {
+  id              Int                  @id @default(autoincrement()) @db.UnsignedInt
+  publicId        String               @unique @default(uuid()) @db.Char(36)
+  organizationId  Int                  @db.UnsignedInt
+  type            TransactionType
+  direction       TransactionDirection
+  amount          Decimal              @db.Decimal(19, 4)
+  currencyCode    String               @db.Char(3)
+  invoiceId       Int?                 @db.UnsignedInt
+  paymentId       Int?                 @db.UnsignedInt
+  refundId        Int?                 @db.UnsignedInt
+  payoutId        Int?                 @db.UnsignedInt
+  reversesId      Int?                 @unique @db.UnsignedInt
+  description     String               @db.VarChar(500)
+  referenceNumber String?              @db.VarChar(191)
+  occurredAt      DateTime             @db.DateTime(3)
+  createdById     Int?                 @db.UnsignedInt
+  createdAt       DateTime             @default(now()) @db.DateTime(3)
+  currency        Currency             @relation(fields: [currencyCode], references: [code])
+  invoice         Invoice?             @relation(fields: [invoiceId], references: [id])
+  payment         Payment?             @relation(fields: [paymentId], references: [id])
+  refund          Refund?              @relation(fields: [refundId], references: [id])
+  payout          FreelancerPayout?    @relation(fields: [payoutId], references: [id])
+  reverses        FinancialTransaction?  @relation("Reversal", fields: [reversesId], references: [id])
+  reversedBy      FinancialTransaction?  @relation("Reversal")
+
+  @@index([organizationId, occurredAt])
+  @@index([type, occurredAt])
+  @@map("financial_transactions")
+}
+
+model FreelancerPayout {
+  id                   Int               @id @default(autoincrement()) @db.UnsignedInt
+  publicId             String            @unique @default(uuid()) @db.Char(36)
+  organizationId       Int               @db.UnsignedInt
+  freelancerId         Int               @db.UnsignedInt
+  amount               Decimal           @db.Decimal(19, 4)
+  currencyCode         String            @db.Char(3)
+  status               PayoutStatus      @default(PENDING)
+  method               PayoutMethod      @default(BANK_TRANSFER)
+  transactionReference String?           @db.VarChar(191)
+  notes                String?           @db.Text
+  createdById          Int?              @db.UnsignedInt
+  approvedById         Int?              @db.UnsignedInt
+  approvedAt           DateTime?         @db.DateTime(3)
+  paidAt               DateTime?         @db.DateTime(3)
+  verifiedById         Int?              @db.UnsignedInt
+  failureReason        String?           @db.VarChar(500)
+  createdAt            DateTime          @default(now()) @db.DateTime(3)
+  updatedAt            DateTime          @updatedAt @db.DateTime(3)
+  freelancer           FreelancerProfile @relation(fields: [freelancerId], references: [id])
+  currency             Currency          @relation(fields: [currencyCode], references: [code])
+  items                PayoutItem[]
+  transactions         FinancialTransaction[]
+
+  @@index([freelancerId, status])
+  @@index([organizationId, status, createdAt])
+  @@map("freelancer_payouts")
+}
+
+model PayoutItem {
+  id           Int                  @id @default(autoincrement()) @db.UnsignedInt
+  payoutId     Int                  @db.UnsignedInt
+  assignmentId Int                  @db.UnsignedInt
+  amount       Decimal              @db.Decimal(19, 4)
+  payout       FreelancerPayout     @relation(fields: [payoutId], references: [id], onDelete: Cascade)
+  assignment   FreelancerAssignment @relation(fields: [assignmentId], references: [id])
+
+  @@index([assignmentId])
+  @@map("payout_items")
+}
+
+// ---------------------------------------------------------------------
+// Support, notifications, email, audit
+// ---------------------------------------------------------------------
+
+model SupportTicket {
+  id             Int            @id @default(autoincrement()) @db.UnsignedInt
+  publicId       String         @unique @default(uuid()) @db.Char(36)
+  organizationId Int            @db.UnsignedInt
+  ticketNumber   String         @unique @db.VarChar(30)
+  requesterId    Int            @db.UnsignedInt
+  clientId       Int?           @db.UnsignedInt
+  projectId      Int?           @db.UnsignedInt
+  subject        String         @db.VarChar(200)
+  category       TicketCategory @default(GENERAL)
+  priority       Priority       @default(MEDIUM)
+  status         TicketStatus   @default(OPEN)
+  assignedToId   Int?           @db.UnsignedInt
+  closedAt       DateTime?      @db.DateTime(3)
+  createdAt      DateTime       @default(now()) @db.DateTime(3)
+  updatedAt      DateTime       @updatedAt @db.DateTime(3)
+  requester      User           @relation("TicketRequester", fields: [requesterId], references: [id])
+  assignedTo     User?          @relation("TicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  client         Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  project        Project?       @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  messages       TicketMessage[]
+
+  @@index([organizationId, status, updatedAt])
+  @@index([requesterId, status])
+  @@index([clientId])
+  @@map("support_tickets")
+}
+
+model TicketMessage {
+  id         Int           @id @default(autoincrement()) @db.UnsignedInt
+  ticketId   Int           @db.UnsignedInt
+  authorId   Int           @db.UnsignedInt
+  body       String        @db.Text
+  isInternal Boolean       @default(false)
+  createdAt  DateTime      @default(now()) @db.DateTime(3)
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author     User          @relation(fields: [authorId], references: [id])
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_messages")
+}
+
+model Notification {
+  id        Int       @id @default(autoincrement()) @db.UnsignedInt
+  publicId  String    @unique @default(uuid()) @db.Char(36)
+  userId    Int       @db.UnsignedInt
+  type      String    @db.VarChar(60)
+  title     String    @db.VarChar(200)
+  body      String?   @db.VarChar(1000)
+  link      String?   @db.VarChar(500)
+  data      Json?
+  readAt    DateTime? @db.DateTime(3)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  id        Int                 @id @default(autoincrement()) @db.UnsignedInt
+  userId    Int                 @db.UnsignedInt
+  channel   NotificationChannel
+  eventType String              @db.VarChar(60)
+  enabled   Boolean             @default(true)
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channel, eventType])
+  @@map("notification_preferences")
+}
+
+model EmailLog {
+  id                Int         @id @default(autoincrement()) @db.UnsignedInt
+  toEmail           String      @db.VarChar(191)
+  template          String      @db.VarChar(60)
+  subject           String      @db.VarChar(255)
+  provider          String      @db.VarChar(30)
+  providerMessageId String?     @db.VarChar(191)
+  status            EmailStatus @default(QUEUED)
+  attempts          Int         @default(0) @db.UnsignedSmallInt
+  error             String?     @db.Text
+  relatedEntityType String?     @db.VarChar(50)
+  relatedEntityId   String?     @db.VarChar(50)
+  createdAt         DateTime    @default(now()) @db.DateTime(3)
+  sentAt            DateTime?   @db.DateTime(3)
+
+  @@index([toEmail, createdAt])
+  @@index([status, createdAt])
+  @@map("email_logs")
+}
+
+// Append-only audit trail
+model AuditLog {
+  id             Int      @id @default(autoincrement()) @db.UnsignedInt
+  organizationId Int?     @db.UnsignedInt
+  actorId        Int?     @db.UnsignedInt
+  actorType      String   @db.VarChar(20)
+  action         String   @db.VarChar(100)
+  entityType     String   @db.VarChar(60)
+  entityId       String?  @db.VarChar(60)
+  changes        Json?
+  ipAddress      String?  @db.VarChar(45)
+  userAgent      String?  @db.VarChar(500)
+  correlationId  String?  @db.VarChar(64)
+  createdAt      DateTime @default(now()) @db.DateTime(3)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

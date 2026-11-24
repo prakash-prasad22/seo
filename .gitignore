@@ -1,0 +1,15 @@
+node_modules
+dist
+.next
+.turbo
+coverage
+generated
+*.log
+.env
+.env.*
+!.env.example
+infrastructure/docker/data
+playwright-report
+test-results
+docs/_documentation.html
+tests/screenshots
