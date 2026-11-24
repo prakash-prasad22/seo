@@ -22,7 +22,7 @@ interface Assignment {
   contract: { publicId: string; terms: string; amount: string; currencyCode: string; status: string; sentAt: string | null; respondedAt: string | null } | null;
   submissions: Submission[];
   payoutItems: { amount: string; payout: { publicId: string; status: string; paidAt: string | null } }[];
-}
+} 
 
 export function AssignmentView({ id, mode }: { id: string; mode: 'admin' | 'freelancer' }) {
   const { data: a, error, setData } = useApi<Assignment>(`/assignments/${id}`);
