@@ -46,9 +46,11 @@ const GEO: { code: string; name: string; currency: string; states: { name: strin
   { code: 'US', name: 'United States', currency: 'USD', states: [{ name: 'New York', cities: ['New York'] }, { name: 'California', cities: ['San Francisco', 'Los Angeles'] }] },
 ];
 
-const SERVICE_CATEGORIES: { name: string; services: { name: string; icon: string; short: string }[] }[] = [
+const SERVICE_CATEGORIES: { name: string; description: string; sort: number; services: { name: string; icon: string; short: string }[] }[] = [
   {
     name: 'Search Engine Optimization',
+    sort: 0,
+    description: 'Earn visibility on Google, Maps and AI-powered search with technical excellence, helpful content and ethical authority building.',
     services: [
       { name: 'SEO Services', icon: 'Search', short: 'Sustainable organic growth through research-led strategy, technical excellence and content that earns rankings.' },
       { name: 'Local SEO', icon: 'MapPin', short: 'Get found by nearby customers with Google Business Profile optimisation, local citations and location-relevant content.' },
@@ -59,7 +61,33 @@ const SERVICE_CATEGORIES: { name: string; services: { name: string; icon: string
     ],
   },
   {
+    name: 'Web Development',
+    sort: 1,
+    description: 'Fast, secure, conversion-focused websites and web applications — built to rank, load quickly and be easy for your team to manage.',
+    services: [
+      { name: 'Website Development', icon: 'Code', short: 'Fast, accessible, SEO-ready websites built on modern frameworks.' },
+      { name: 'WordPress Development', icon: 'Layout', short: 'Custom WordPress themes, plugins, performance tuning and secure maintenance.' },
+      { name: 'Ecommerce Development', icon: 'Store', short: 'WooCommerce and Shopify stores engineered for conversion, speed and easy management.' },
+      { name: 'Web Application Development', icon: 'AppWindow', short: 'Custom portals, dashboards and SaaS products with secure logins, integrations and clean APIs.' },
+      { name: 'UI/UX Design', icon: 'Figma', short: 'Research-led interface design, wireframes and design systems that make products easy and enjoyable to use.' },
+    ],
+  },
+  {
+    name: 'App Development',
+    sort: 2,
+    description: 'Native and cross-platform mobile apps for Android and iOS — from product design to launch, store optimisation and ongoing support.',
+    services: [
+      { name: 'Android App Development', icon: 'Smartphone', short: 'Reliable, high-performance Android apps built with modern Kotlin and Jetpack tooling.' },
+      { name: 'iOS App Development', icon: 'Tablet', short: 'Polished iPhone and iPad apps that follow Apple design guidelines and pass App Store review smoothly.' },
+      { name: 'Cross-Platform App Development', icon: 'Layers', short: 'One codebase for Android and iOS with Flutter or React Native — faster launches, lower maintenance.' },
+      { name: 'App UI/UX Design', icon: 'Figma', short: 'Mobile-first user journeys, prototypes and visual design tested with real users before development.' },
+      { name: 'App Store Optimization', icon: 'TrendingUp', short: 'Store listings, keywords, screenshots and reviews strategy to grow installs on Google Play and the App Store.' },
+    ],
+  },
+  {
     name: 'Paid Media & Social',
+    sort: 3,
+    description: 'Performance campaigns on Google, Meta and social platforms — structured testing, clean tracking and reporting tied to leads and revenue.',
     services: [
       { name: 'Google Ads', icon: 'Target', short: 'Search, Performance Max and YouTube campaigns managed against cost-per-acquisition and ROAS goals.' },
       { name: 'Meta Ads', icon: 'Megaphone', short: 'Facebook and Instagram campaigns with structured testing of audiences, creatives and offers.' },
@@ -69,28 +97,35 @@ const SERVICE_CATEGORIES: { name: string; services: { name: string; icon: string
   },
   {
     name: 'Content & Creative',
+    sort: 4,
+    description: 'Content, design and video that make your brand memorable — written for people first and optimised for every channel.',
     services: [
       { name: 'Content Marketing', icon: 'PenTool', short: 'Editorial strategy, SEO content and thought-leadership articles written for people first.' },
       { name: 'Graphic Design', icon: 'Palette', short: 'Brand identity, social creatives, ad assets and marketing collateral with a consistent visual system.' },
       { name: 'Video Editing', icon: 'Video', short: 'Short-form reels, explainer videos and ad edits optimised for each platform.' },
     ],
   },
-  {
-    name: 'Web Development',
-    services: [
-      { name: 'Website Development', icon: 'Code', short: 'Fast, accessible, SEO-ready websites built on modern frameworks.' },
-      { name: 'WordPress Development', icon: 'Layout', short: 'Custom WordPress themes, plugins, performance tuning and secure maintenance.' },
-      { name: 'Ecommerce Development', icon: 'Store', short: 'WooCommerce and Shopify stores engineered for conversion, speed and easy management.' },
-    ],
-  },
 ];
 
-const INDUSTRIES = [
-  ['Healthcare & Clinics', 'HeartPulse'], ['Education & Coaching', 'GraduationCap'], ['Real Estate', 'Building2'],
-  ['Ecommerce & Retail', 'ShoppingBag'], ['Hospitality & Travel', 'Plane'], ['Professional Services', 'Briefcase'],
-  ['Manufacturing', 'Factory'], ['SaaS & Technology', 'Cloud'], ['Restaurants & Food', 'UtensilsCrossed'],
-  ['Finance & Insurance', 'Landmark'],
-] as const;
+/** [slug, name, icon, description] — existing slugs are kept so older records are updated in place. */
+const INDUSTRIES: [string, string, string, string][] = [
+  ['healthcare-and-clinics', 'Healthcare & Medical', 'Stethoscope', 'Hospitals, clinics, diagnostic labs and doctors — trustworthy websites, local SEO and appointment-focused campaigns.'],
+  ['schools', 'Schools', 'School', 'Admission campaigns, school websites, Google Maps visibility and parent communication for K-12 schools.'],
+  ['colleges-and-universities', 'Colleges & Universities', 'GraduationCap', 'Programme pages, admission lead generation and student-recruitment campaigns in India and abroad.'],
+  ['education-and-coaching', 'Coaching Institutes', 'BookOpen', 'Lead generation and local visibility for coaching centres, test-prep and skill-training institutes.'],
+  ['edtech', 'EdTech', 'MonitorPlay', 'SEO for course platforms, app growth and performance marketing for learning products.'],
+  ['fintech', 'FinTech', 'Wallet', 'Compliance-aware content, app marketing and trust-building websites for financial products.'],
+  ['finance-and-insurance', 'Banking, Finance & Insurance', 'Landmark', 'Lead generation and content for advisors, NBFCs, insurers and accounting firms.'],
+  ['real-estate', 'Real Estate', 'Building2', 'Project launches, property listings and site-visit lead campaigns for developers and brokers.'],
+  ['ecommerce-and-retail', 'Ecommerce & Retail', 'ShoppingBag', 'Store development, product SEO and shopping campaigns that grow online revenue.'],
+  ['saas-and-technology', 'SaaS & Technology', 'Cloud', 'Product-led content, demo-focused campaigns and fast marketing websites for software companies.'],
+  ['hospitality-and-travel', 'Hospitality & Travel', 'Plane', 'Direct-booking websites, local SEO and seasonal campaigns for hotels and travel brands.'],
+  ['restaurants-and-food', 'Restaurants & Food', 'UtensilsCrossed', 'Google Maps visibility, social content and online ordering for restaurants and cloud kitchens.'],
+  ['manufacturing', 'Manufacturing', 'Factory', 'B2B lead generation, export-focused SEO and product catalogues for manufacturers.'],
+  ['professional-services', 'Professional Services', 'Briefcase', 'Authority content and local SEO for law, consulting and other professional firms.'],
+  ['startups', 'Startups', 'Rocket', 'Launch websites, MVP apps and lean growth marketing for early-stage teams.'],
+  ['automotive', 'Automotive', 'Car', 'Showroom and service-centre visibility, inventory pages and test-drive lead campaigns.'],
+];
 
 const SKILLS = [
   'Keyword Research', 'Technical SEO', 'Link Building', 'Google Search Console', 'Google Analytics 4',
@@ -219,21 +254,21 @@ async function main() {
   for (const name of SKILLS) {
     await prisma.skill.upsert({ where: { slug: slugify(name) }, update: {}, create: { name, slug: slugify(name) } });
   }
-  for (const [i, [name, icon]] of INDUSTRIES.entries()) {
+  for (const [i, [slug, name, icon, description]] of INDUSTRIES.entries()) {
     await prisma.industry.upsert({
-      where: { organizationId_slug: { organizationId: orgId, slug: slugify(name) } },
-      update: {},
-      create: { organizationId: orgId, name, slug: slugify(name), icon, sortOrder: i },
+      where: { organizationId_slug: { organizationId: orgId, slug } },
+      update: { name, icon, description, sortOrder: i, isPublished: true },
+      create: { organizationId: orgId, name, slug, icon, description, sortOrder: i },
     });
   }
 
   // --- Services --------------------------------------------------------------------
   let sort = 0;
-  for (const [ci, cat] of SERVICE_CATEGORIES.entries()) {
+  for (const cat of SERVICE_CATEGORIES) {
     const category = await prisma.serviceCategory.upsert({
       where: { organizationId_slug: { organizationId: orgId, slug: slugify(cat.name) } },
-      update: {},
-      create: { organizationId: orgId, name: cat.name, slug: slugify(cat.name), sortOrder: ci },
+      update: { description: cat.description, sortOrder: cat.sort },
+      create: { organizationId: orgId, name: cat.name, slug: slugify(cat.name), description: cat.description, sortOrder: cat.sort },
     });
     for (const s of cat.services) {
       const slug = slugify(s.name);
@@ -328,7 +363,7 @@ async function main() {
       badges: ['Transparent client dashboard', 'No long lock-in contracts', 'Ethical, guideline-compliant SEO', 'India & international clients'],
     } },
     { sectionKey: 'why', type: 'features', title: 'Why choose The SEO Rush', content: {
-      heading: 'Why businesses choose The SEO Rush',
+      heading: 'Why businesses *choose The SEO Rush*',
       items: [
         { icon: 'Eye', title: 'Radical transparency', text: 'See tasks, milestones, files and reports in real time in your private dashboard.' },
         { icon: 'ShieldCheck', title: 'Guideline-compliant work', text: 'No spam links, doorway pages or tactics that put your domain at risk.' },
@@ -337,7 +372,7 @@ async function main() {
       ],
     } },
     { sectionKey: 'process', type: 'steps', title: 'Working process', content: {
-      heading: 'How we work',
+      heading: 'How we *work*',
       steps: [
         { title: 'Discovery', text: 'We learn your goals, market, competitors and current performance.' },
         { title: 'Strategy', text: 'A prioritised roadmap with clear deliverables and KPIs.' },
@@ -347,7 +382,7 @@ async function main() {
       ],
     } },
     { sectionKey: 'cta', type: 'cta', title: 'Bottom CTA', content: {
-      heading: 'Ready to grow your business online?',
+      heading: 'Ready to grow your *business online?*',
       text: 'Tell us about your goals. We will reply within one business day with next steps.',
       button: { label: 'Talk to our team', href: '/contact' },
     } },

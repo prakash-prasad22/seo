@@ -166,7 +166,7 @@ function PayButton({ invoice, onPaid }: { invoice: InvoiceDetail; onPaid: () => 
           name: order.razorpay.name,
           description: order.razorpay.description,
           prefill: order.razorpay.prefill,
-          theme: { color: '#00C2FF' },
+          theme: { color: '#6246EA' },
           handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
             try {
               const r = await apiPost<{ status: string; message?: string }>('/payments/razorpay/verify', resp);

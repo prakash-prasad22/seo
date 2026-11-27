@@ -1,10 +1,10 @@
 'use client';
 
-import { ChevronDown, Menu, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from '@/components/icon';
+import { CATEGORY_ICON, Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from './theme-toggle';
@@ -16,25 +16,25 @@ export interface NavCategory {
 }
 
 const LINKS = [
+  { href: '/#industries', label: 'Industries' },
+  { href: '/portfolio', label: 'Work' },
   { href: '/locations', label: 'Locations' },
-  { href: '/portfolio', label: 'Portfolio' },
-  { href: '/case-studies', label: 'Case Studies' },
   { href: '/pricing', label: 'Pricing' },
-  { href: '/blog', label: 'Blog' },
+  { href: '/blog', label: 'Insights' },
   { href: '/about', label: 'About' },
 ];
 
 export function Logo({ light }: { light?: boolean }) {
   return (
-    <Link href="/" className="group flex items-center gap-2 font-display text-lg font-extrabold tracking-tight" aria-label="The SEO Rush home">
-      <span className="relative flex size-8 items-center justify-center overflow-hidden rounded-lg bg-navy-950 ring-1 ring-primary/40">
-        <svg viewBox="0 0 24 24" className="size-5 text-primary transition-transform duration-300 group-hover:-translate-y-0.5" aria-hidden>
-          <path d="M3 17l5-5 4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M15 7h5v5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    <Link href="/" className="group flex items-center gap-2.5 font-display text-lg font-bold tracking-tight" aria-label="The SEO Rush home">
+      <span className="relative flex size-9 items-center justify-center overflow-hidden rounded-xl bg-[image:var(--brand-gradient)] shadow-lg shadow-primary/25 transition-transform duration-300 group-hover:rotate-[-6deg] group-hover:scale-105">
+        <svg viewBox="0 0 24 24" className="size-5 text-white" aria-hidden>
+          <path d="M3 17l5-5 4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M15 7h5v5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </span>
-      <span className={light ? 'text-white' : ''}>
-        The SEO <span className="text-primary">Rush</span>
+      <span className={light ? 'text-white' : 'text-foreground'}>
+        The SEO <span className="text-gradient-static">Rush</span>
       </span>
     </Link>
   );
@@ -42,6 +42,7 @@ export function Logo({ light }: { light?: boolean }) {
 
 const PORTAL: Record<string, string> = { STAFF: '/admin', CLIENT: '/client/dashboard', FREELANCER: '/freelancer/dashboard' };
 
+/** Floating glass navbar — white glass in light mode, ink glass in dark mode. */
 export function SiteHeader({ categories }: { categories: NavCategory[] }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -59,7 +60,7 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => setScrolled(window.scrollY > 16);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -73,14 +74,22 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
   }, [open]);
 
   const active = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const navLink = (isActive: boolean) =>
+    cn('group relative rounded-full px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground', isActive && 'text-foreground');
+  const underline = (isActive: boolean) =>
+    cn('absolute inset-x-4 -bottom-0.5 h-0.5 scale-x-0 rounded-full bg-[image:var(--brand-gradient)] transition-transform duration-300 group-hover:scale-x-100', isActive && 'scale-x-100');
 
   return (
-    <header className={cn('sticky top-0 z-40 w-full border-b transition-all duration-300', scrolled ? 'border-border bg-background/85 shadow-sm backdrop-blur-lg' : 'border-transparent bg-background/60 backdrop-blur')}>
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-4">
+      <div
+        className={cn(
+          'relative mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 rounded-2xl border px-3 transition-all duration-500 sm:px-5',
+          scrolled ? 'border-border bg-background/85 shadow-xl shadow-black/[0.06] backdrop-blur-xl backdrop-saturate-150 dark:shadow-black/40' : 'border-transparent',
+        )}
+      >
         <Logo />
-        <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Main" className="hidden items-center lg:flex">
           <div
-            className="relative"
             onMouseEnter={() => {
               clearTimeout(closeTimer.current);
               setServicesOpen(true);
@@ -93,52 +102,58 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
               aria-haspopup="true"
               onClick={() => setServicesOpen((v) => !v)}
               onKeyDown={(e) => e.key === 'Escape' && setServicesOpen(false)}
-              className={cn('relative flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:text-primary-strong', active('/services') && 'text-primary-strong')}
+              className={cn(navLink(active('/services')), 'flex items-center gap-1')}
             >
-              Services <ChevronDown className={cn('size-4 transition-transform duration-200', servicesOpen && 'rotate-180')} aria-hidden />
-              {active('/services') && <span className="absolute inset-x-3 -bottom-[1px] h-0.5 rounded bg-primary" />}
+              Services <ChevronDown className={cn('size-4 transition-transform duration-300', servicesOpen && 'rotate-180')} aria-hidden />
+              <span className={underline(active('/services'))} />
             </button>
-            <div className={cn('absolute left-1/2 top-full w-[min(56rem,90vw)] -translate-x-1/2 pt-3 transition-all duration-200', servicesOpen ? 'visible translate-y-0 opacity-100' : 'invisible -translate-y-1 opacity-0')}>
-              <div className="grid grid-cols-2 gap-6 rounded-2xl border border-border bg-card p-6 shadow-2xl xl:grid-cols-4">
-                {categories.map((c) => (
-                  <div key={c.slug}>
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{c.name}</p>
-                    <ul className="space-y-0.5">
-                      {c.services.map((s) => (
-                        <li key={s.slug}>
-                          <Link href={`/services/${s.slug}`} className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors hover:bg-muted hover:text-primary-strong">
-                            <Icon name={s.icon} className="size-4 text-primary transition-transform group-hover:scale-110" />
-                            {s.name}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-                <div className="col-span-full flex items-center justify-between border-t border-border pt-4 text-sm">
-                  <span className="text-muted-foreground">Not sure what you need?</span>
-                  <Link href="/services" className="font-semibold text-primary-strong hover:underline">
-                    View all services →
+            <div className={cn('absolute left-1/2 top-full w-[min(72rem,94vw)] -translate-x-1/2 pt-4 transition-all duration-300', servicesOpen ? 'visible translate-y-0 opacity-100' : 'invisible -translate-y-2 opacity-0')}>
+              <div className="relative overflow-hidden rounded-3xl border border-border bg-background/95 p-6 shadow-2xl shadow-black/10 backdrop-blur-xl dark:shadow-black/60">
+                <div className="pointer-events-none absolute -right-24 -top-28 size-80 rounded-full bg-primary/10 blur-3xl" aria-hidden />
+                <div className="relative grid grid-cols-3 gap-6 xl:grid-cols-5">
+                  {categories.map((c) => (
+                    <div key={c.slug}>
+                      <p className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary-strong">
+                        <span className="flex size-6 items-center justify-center rounded-md bg-primary/10"><Icon name={CATEGORY_ICON[c.slug]} className="size-3.5" /></span>
+                        {c.name}
+                      </p>
+                      <ul className="space-y-0.5">
+                        {c.services.map((s) => (
+                          <li key={s.slug}>
+                            <Link href={`/services/${s.slug}`} className="group/item flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-all hover:translate-x-1 hover:bg-muted hover:text-foreground">
+                              <Icon name={s.icon} className="size-3.5 text-primary/70 transition-colors group-hover/item:text-primary" />
+                              {s.name}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+                <div className="relative mt-5 flex items-center justify-between rounded-2xl bg-muted px-4 py-3 text-sm">
+                  <span className="text-muted-foreground">Not sure where to start? Get a free growth audit.</span>
+                  <Link href="/services" className="group/all flex items-center gap-1 font-semibold text-primary-strong">
+                    All services <ArrowRight className="size-4 transition-transform group-hover/all:translate-x-1" />
                   </Link>
                 </div>
               </div>
             </div>
           </div>
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={cn('relative rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:text-primary-strong', active(l.href) && 'text-primary-strong')} aria-current={active(l.href) ? 'page' : undefined}>
+            <Link key={l.href} href={l.href} className={navLink(active(l.href))} aria-current={active(l.href) ? 'page' : undefined}>
               {l.label}
-              {active(l.href) && <span className="absolute inset-x-3 -bottom-[1px] h-0.5 rounded bg-primary" />}
+              <span className={underline(active(l.href))} />
             </Link>
           ))}
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
           <ThemeToggle />
-          {signedIn ? (
-            <Button asChild variant="outline" size="sm"><Link href={signedIn.href}>Dashboard</Link></Button>
-          ) : (
-            <Button asChild variant="ghost" size="sm"><Link href="/login">Log in</Link></Button>
-          )}
-          <Button asChild size="sm"><Link href="/contact">Free consultation</Link></Button>
+          <Link href={signedIn?.href ?? '/login'} className="rounded-full px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+            {signedIn ? 'Dashboard' : 'Log in'}
+          </Link>
+          <Button asChild size="sm" className="h-9 rounded-full px-4">
+            <Link href="/contact">Free consultation <ArrowRight /></Link>
+          </Button>
         </div>
         <div className="flex items-center gap-2 lg:hidden">
           <ThemeToggle />
@@ -148,7 +163,7 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
         </div>
       </div>
       {open && (
-        <div id="mobile-nav" className="fixed inset-x-0 bottom-0 top-16 z-40 overflow-y-auto bg-background px-4 pb-10 pt-4 lg:hidden">
+        <div id="mobile-nav" className="fixed inset-x-0 bottom-0 top-[4.5rem] z-40 overflow-y-auto bg-background/97 px-5 pb-10 pt-4 backdrop-blur-xl lg:hidden">
           <details className="group border-b border-border py-2" open>
             <summary className="flex cursor-pointer list-none items-center justify-between py-2 font-semibold">
               Services <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
@@ -156,9 +171,9 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
             <div className="grid gap-4 pb-3 pt-1 sm:grid-cols-2">
               {categories.map((c) => (
                 <div key={c.slug}>
-                  <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{c.name}</p>
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary-strong">{c.name}</p>
                   {c.services.map((s) => (
-                    <Link key={s.slug} href={`/services/${s.slug}`} className="block rounded-md py-1.5 text-sm">
+                    <Link key={s.slug} href={`/services/${s.slug}`} className="block rounded-md py-1.5 text-sm text-muted-foreground">
                       {s.name}
                     </Link>
                   ))}
@@ -166,12 +181,11 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
               ))}
             </div>
           </details>
-          {LINKS.map((l) => (
+          {[...LINKS, { href: '/careers', label: 'Careers' }].map((l) => (
             <Link key={l.href} href={l.href} className="block border-b border-border py-3 font-medium">
               {l.label}
             </Link>
           ))}
-          <Link href="/careers" className="block border-b border-border py-3 font-medium">Careers</Link>
           <div className="mt-6 grid gap-3">
             <Button asChild size="lg"><Link href="/contact">Free consultation</Link></Button>
             <Button asChild size="lg" variant="outline"><Link href={signedIn?.href ?? '/login'}>{signedIn ? 'Dashboard' : 'Log in'}</Link></Button>

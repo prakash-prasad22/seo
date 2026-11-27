@@ -1,6 +1,6 @@
 name: CI
 on:
-  push: { branches: [main] }
+  push: { branches: [main, master] }
   pull_request:
 
 jobs:
@@ -50,7 +50,7 @@ jobs:
 
   docker:
     needs: test
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions: { contents: read, packages: write }
     steps:

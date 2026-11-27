@@ -16,7 +16,7 @@ RUN pnpm deploy --filter @tsr/api --prod --legacy /out && cp -r apps/api/dist /o
 
 FROM node:22-bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates tini && rm -rf /var/lib/apt/lists/* \
- && useradd --system --uid 10001 app
+ && useradd --system --create-home --uid 10001 app
 ENV NODE_ENV=production TZ=UTC
 WORKDIR /app
 COPY --from=build --chown=app /out /app

@@ -3,7 +3,7 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { humanize } from '@/lib/utils';
 
-const PALETTE = ['#00C2FF', '#6366F1', '#16A34A', '#F59E0B', '#EF4444', '#14B8A6', '#A855F7', '#64748B'];
+const PALETTE = ['#6246EA', '#16B5F5', '#16A34A', '#F59E0B', '#EF4444', '#14B8A6', '#A855F7', '#64748B'];
 const tooltipStyle = { background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--foreground)', fontSize: 12 };
 const axis = { stroke: 'var(--muted-foreground)', fontSize: 11, tickLine: false, axisLine: false };
 

@@ -20,7 +20,7 @@ export default async function ServicesPage() {
       <PageHero eyebrow="Services" title="Everything you need to grow online" description="Strategy, execution and reporting across search, paid media, content, creative and development." crumbs={[{ name: 'Services', path: '/services' }]} />
       {cats.map((c, ci) => (
         <Section key={c.slug} className={ci % 2 ? 'bg-muted/50' : ''}>
-          <h2 id={c.slug} className="mb-2 text-2xl font-extrabold sm:text-3xl">{c.name}</h2>
+          <h2 id={c.slug} className="mb-2 scroll-mt-28text-2xl font-extrabold sm:text-3xl">{c.name}</h2>
           {c.description && <p className="mb-8 max-w-2xl text-muted-foreground">{c.description}</p>}
           <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {c.services.map((s, i) => <Reveal key={s.slug} delay={(i % 3) * 70}><ServiceTile s={s} showPrice /></Reveal>)}

@@ -9,7 +9,7 @@ services:
       MYSQL_DATABASE: theseorush
       MYSQL_USER: tsr
       MYSQL_PASSWORD: tsr_dev_password
-    ports: ["3306:3306"]
+    ports: ["3307:3306"]
     volumes: [mysql-data:/var/lib/mysql, ./mysql-init:/docker-entrypoint-initdb.d:ro]
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-ptsr_root_dev"]

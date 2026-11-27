@@ -1,0 +1,186 @@
+# Render Blueprint — client review (staging) deployment of The SEO Rush.
+# Render dashboard → New → Blueprint → select this repo. Values marked `sync: false`
+# are prompted for on first deploy. See docs/RENDER_DEPLOYMENT.md for the full guide.
+
+envVarGroups:
+  - name: tsr-shared
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATA_ENCRYPTION_KEY # base64-encoded 256-bit key, as the app requires
+        generateValue: true
+      - key: REVALIDATE_SECRET
+        generateValue: true
+
+services:
+  # ---------------------------------------------------------------- MySQL 8.4 (private)
+  - type: pserv
+    name: tsr-mysql
+    runtime: image
+    image:
+      url: docker.io/library/mysql:8.4
+    plan: starter
+    region: singapore
+    dockerCommand: mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci --default-time-zone=+00:00
+    disk:
+      name: mysql-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
+    envVars:
+      - key: MYSQL_DATABASE
+        value: theseorush
+      - key: MYSQL_USER
+        value: tsr
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_ROOT_PASSWORD
+        generateValue: true
+
+  # ---------------------------------------------------------------- API (NestJS)
+  - type: web
+    name: tsr-api
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./infrastructure/docker/api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    preDeployCommand: sh -c "cd node_modules/@tsr/db && npx --yes prisma@6 migrate deploy --schema prisma/schema.prisma"
+    envVars:
+      - fromGroup: tsr-shared
+      - key: PORT
+        value: "4100"
+      - key: API_PORT
+        value: "4100"
+      - key: APP_URL
+        value: https://tsr-web.onrender.com
+      - key: WEB_INTERNAL_URL
+        value: https://tsr-web.onrender.com
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tsr-redis
+          property: connectionString
+      - key: SWAGGER_ENABLED
+        value: "true"
+      - key: LOG_LEVEL
+        value: info
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_PUBLIC_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_FORCE_PATH_STYLE
+        value: "true"
+      - key: S3_PUBLIC_BUCKET
+        value: tsr-public
+      - key: S3_PRIVATE_BUCKET
+        value: tsr-private
+      - key: S3_PUBLIC_BASE_URL
+        sync: false
+      - key: S3_AUTO_CREATE_BUCKETS
+        value: "false"
+      - key: EMAIL_PROVIDER
+        value: smtp
+      - key: EMAIL_FROM
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: LEADS_NOTIFY_EMAIL
+        sync: false
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+
+  # ---------------------------------------------------------------- Worker (BullMQ)
+  - type: worker
+    name: tsr-worker
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./infrastructure/docker/api.Dockerfile
+    dockerContext: .
+    dockerCommand: node dist/worker.js
+    envVars:
+      - fromGroup: tsr-shared
+      - key: APP_URL
+        value: https://tsr-web.onrender.com
+      - key: WEB_INTERNAL_URL
+        value: https://tsr-web.onrender.com
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tsr-redis
+          property: connectionString
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_PUBLIC_BUCKET
+        value: tsr-public
+      - key: S3_PRIVATE_BUCKET
+        value: tsr-private
+      - key: S3_PUBLIC_BASE_URL
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: smtp
+      - key: EMAIL_FROM
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+
+  # ---------------------------------------------------------------- Website + portals (Next.js)
+  - type: web
+    name: tsr-web
+    runtime: docker
+    plan: starter
+    region: singapore
+    dockerfilePath: ./infrastructure/docker/web.Dockerfile
+    dockerContext: .
+    healthCheckPath: /robots.txt
+    envVars:
+      - fromGroup: tsr-shared
+      - key: PORT
+        value: "3000"
+      - key: API_INTERNAL_URL # used at build time and at runtime
+        value: https://tsr-api.onrender.com
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://tsr-web.onrender.com
+      - key: APP_URL
+        value: https://tsr-web.onrender.com
+      - key: ALLOW_INDEXING # keep the review site out of Google
+        value: "false"
+
+  # ---------------------------------------------------------------- Redis-compatible Key Value
+  - type: keyvalue
+    name: tsr-redis
+    plan: starter
+    region: singapore
+    maxmemoryPolicy: noeviction # required by BullMQ
+    ipAllowList: [] # internal connections only

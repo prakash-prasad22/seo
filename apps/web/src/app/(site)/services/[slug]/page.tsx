@@ -50,7 +50,7 @@ export default async function ServicePage({ params }: Props) {
       <PageHero eyebrow={s.category?.name} title={s.name} description={s.shortDescription} crumbs={[{ name: 'Services', path: '/services' }, { name: s.name, path: `/services/${slug}` }]}>
         <div className="mt-8 flex flex-wrap gap-3">
           <Button asChild size="lg"><Link href="#enquire">Get a proposal</Link></Button>
-          {s.startingPrice && <span className="inline-flex items-center rounded-lg border border-white/15 px-4 text-sm text-slate-300">From {formatMoney(s.startingPrice, s.priceCurrency ?? 'INR')}</span>}
+          {s.startingPrice && <span className="inline-flex items-center rounded-lg border border-border px-4 text-sm text-muted-foreground">From {formatMoney(s.startingPrice, s.priceCurrency ?? 'INR')}</span>}
         </div>
       </PageHero>
 
@@ -59,9 +59,9 @@ export default async function ServicePage({ params }: Props) {
           <SectionHeading eyebrow="What's included" title={`How our ${s.name} service works`} />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {s.features.map((f) => (
-              <div key={f.title} className="rounded-2xl border border-border bg-card p-6">
-                <Icon name={f.icon} className="size-6 text-primary" />
-                <h3 className="mt-4 font-bold">{f.title}</h3>
+              <div key={f.title} className="group gradient-border rounded-3xl border border-border bg-card p-7 transition-all duration-500 hover:-translate-y-1.5 hover-glow">
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-[image:var(--brand-gradient)] text-white shadow-lg shadow-primary/25 transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110"><Icon name={f.icon} className="size-5" /></span>
+                <h3 className="mt-5 text-lg font-semibold">{f.title}</h3>
                 {f.description && <p className="mt-2 text-sm text-muted-foreground">{f.description}</p>}
               </div>
             ))}

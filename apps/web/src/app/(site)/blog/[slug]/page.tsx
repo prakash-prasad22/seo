@@ -34,7 +34,7 @@ export default async function BlogPostPage({ params }: Props) {
   return (
     <>
       <PageHero eyebrow={p.category?.name} title={p.title} description={p.excerpt} crumbs={[{ name: 'Blog', path: '/blog' }, { name: p.title, path: `/blog/${p.slug}` }]}>
-        <p className="mt-6 text-sm text-slate-400">
+        <p className="mt-6 text-sm text-muted-foreground">
           {p.author?.fullName ? `By ${p.author.fullName} · ` : ''}{formatDate(p.publishedAt)}{p.readingMinutes ? ` · ${p.readingMinutes} min read` : ''}
         </p>
       </PageHero>

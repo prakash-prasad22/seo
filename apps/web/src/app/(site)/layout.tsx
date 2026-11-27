@@ -1,5 +1,6 @@
 import { SiteFooter } from '@/components/site/footer';
 import { SiteHeader } from '@/components/site/header';
+import { ScrollProgress } from '@/components/site/effects';
 import { JsonLd } from '@/components/site/primitives';
 import { publicApi } from '@/lib/api-server';
 import { organizationLd } from '@/lib/seo';
@@ -10,6 +11,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const categories = site?.serviceCategories ?? [];
   return (
     <>
+      <ScrollProgress />
       <SiteHeader categories={categories} />
       <main id="main" className="min-h-[60vh]">{children}</main>
       <SiteFooter
